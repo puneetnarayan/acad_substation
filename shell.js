@@ -42,7 +42,7 @@ function describeStep(a,b){
     const p=xl.state[k]||[],q=y.layout.state[k]||[];if(JSON.stringify(p)===JSON.stringify(q))return;
     if(p.length!==q.length){const more=q.length>p.length,l=more?q:p,ids=new Set((more?p:q).map(o=>o.id)),n=l.filter(o=>!ids.has(o.id));bits.push((n.length===1?one+" "+n[0].id:Math.abs(q.length-p.length)+" × "+one)+(more?" added":" removed"));return}
     const ch=q.map((o,j)=>[p[j],o,[...new Set([...Object.keys(o),...Object.keys(p[j])])].filter(f=>f!=="row"&&String(o[f]??"")!==String(p[j][f]??""))]).filter(c=>c[2].length);
-    if(ch.length===1){const [o,n,f]=ch[0];bits.push(n.id+" "+f.slice(0,2).map(v=>({fixedRow:"row",fixedX:"position",gap:"gap after",feeds:"bus duct",ductEnd:"duct end",ductBend:"duct run"})[v]||v).join(", ")+(f.length===1&&String(o[f[0]]??"")!==""&&String(n[f[0]]??"")!==""?" "+o[f[0]]+" to "+n[f[0]]:" changed"))}
+    if(ch.length===1){const [o,n,f]=ch[0];bits.push(n.id+" "+f.slice(0,2).map(v=>({fixedRow:"row",fixedX:"position",gap:"gap after",feeds:"bus duct",ductEnd:"duct end",ductBend:"duct run"})[v]||v.replace(/^x_/,"")).join(", ")+(f.length===1&&String(o[f[0]]??"")!==""&&String(n[f[0]]??"")!==""?" "+o[f[0]]+" to "+n[f[0]]:" changed"))}
     else if(ch.length)bits.push(ch.length+" × "+one+" changed");
    });
    const s=xl.settings,t=y.layout.settings,skip=["activeSubstation","substationCount","plantName","projectName","cutoutTotal","widthOutsideCutouts","buildingConfig"];
@@ -68,7 +68,7 @@ function goToStep(i){
  loadSubstationLayout(Number($("activeSubstation").value));renderSubstations();closeMoveCard();openEdit3d();moveUndo=null;renderSubstationTabs();stepSilent=true;persist();clearTimeout(stepTimer);stepSilent=true;recordStep();showSteps();notify(said,false);
 }
 function showSteps(){
- $("undo").disabled=stepAt<1;$("redo").disabled=stepAt>=steps.length-1;$("undo").title=stepAt<1?"Nothing to undo":"Undo: "+steps[stepAt].label;$("redo").title=$("redo").disabled?"Nothing to redo":"Redo: "+steps[stepAt+1].label;
+ $("undo").disabled=stepAt<1;$("redo").disabled=stepAt>=steps.length-1;["undo","redo"].forEach(k=>document.querySelectorAll("[data-press="+k+"]").forEach(b=>b.disabled=$(k).disabled));$("undo").title=stepAt<1?"Nothing to undo":"Undo: "+steps[stepAt].label;$("redo").title=$("redo").disabled?"Nothing to redo":"Redo: "+steps[stepAt+1].label;
  $("historyList").innerHTML=steps.map((s,i)=>'<div class="rowline'+(i===stepAt?" now":"")+'"><time>'+s.time.toLocaleTimeString()+'</time><div'+(i>stepAt?' class="hint" style="margin:0"':"")+'>'+esc(s.label)+(i===stepAt?' <span class="pill good">Current</span>':"")+'</div>'+(i===stepAt?"":'<button class="btn" type="button" data-step="'+i+'">Go to this</button>')+'</div>').reverse().join("");
 }
 
@@ -95,7 +95,6 @@ function renderOverview(){
 // Names for screen readers: a table field is called by its column and row.
 function labelFields(){
  document.querySelectorAll(".field").forEach(f=>{const l=f.querySelector("label"),e=f.querySelector("input,select");if(l&&e?.id&&!l.htmlFor)l.htmlFor=e.id});
- ["panelTable","openingTable","busTable","transformerTable"].forEach(id=>{const heads=[...$(id).querySelectorAll("th")].map(t=>t.textContent);$(id).querySelectorAll("tbody tr").forEach(r=>{const name=r.querySelector("[data-k]")?.value||"";[...r.cells].forEach((c,i)=>{const e=c.querySelector("[data-k],button");if(e&&!e.hasAttribute("aria-label"))e.setAttribute("aria-label",(heads[i]||"Remove")+" "+name)})})});
 }
 function initShell(){
  initTables();
