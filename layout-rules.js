@@ -4,28 +4,33 @@
 (function(root){
  const LONG_PANEL=1900,CUT_START=2000;
  const floorOf=p=>Number(p.floor)===3?3:1;
+ const fixedRowOf=p=>{const n=Math.floor(Number(p.fixedRow));return n>=1?n:0};
  const rowFront=(s,floor,row)=>{const v=root.PanelColors.parseMap(s.rowFronts)[floor+"-"+row];return v==="+y"||v==="-y"?v:s.front==="+y"?"+y":"-y"};
  const longGap=s=>{const v=Number(s.longPanelGap??1000);return Number.isFinite(v)&&v>=0?v:1000};
  const heightOf=(p,s)=>+p.height||+root.PanelColors.parseMap(s.categoryHeights)[root.PanelColors.typeName(p.type)]||+s.defaultHeight||2200;
- /* panels: {id,type,category,order,width,depth,height,gap,front,rear,floor,draw}. Each floor is filled row by row. */
+ /* panels: {id,type,category,order,width,depth,height,gap,front,rear,floor,fixedRow,draw}. A panel with a fixedRow stays in
+    that row; the others fill the rows from row 1, leaving room for the fixed ones. Order decides the position in a row. */
  function place(panels,s){
   const count=Math.max(1,Math.min(12,Number(s.panelRows)||4)),cutN=Math.max(0,Number(s.cutoutCount)||0),cutW=Math.max(0,Number(s.cutoutWidth)||0);
   const lane=(s.roomY-CUT_START-cutN*cutW)/count,startX=Math.max(0,Number(s.startX)||0),placements=[];
   const active=panels.filter(p=>String(p.draw??"Yes").toLowerCase()!=="no").sort((a,b)=>(+a.order||0)-(+b.order||0));
+  // Positions along one row, in lineup order, starting from the end wall.
+  const line=list=>{let cursor=startX,prev=null;return list.map(p=>{
+   const cat=String(p.category||p.type||"Other"),w=Math.max(0,+p.width||0);let gap=0,gapMin=0;
+   if(prev){const lg=w>LONG_PANEL||prev.w>LONG_PANEL?longGap(s):0;gapMin=cat!==prev.cat?Math.max(1000,+s.categoryGap||1000,lg):lg;
+    gap=Math.max(prev.gap,gapMin);} // "Gap after" of the previous panel, unless a rule needs more
+   const o={p,w,x:cursor+gap,gap,gapMin,from:prev?prev.id:""};cursor=o.x+w;prev={cat,w,id:p.id,gap:Number.isFinite(+p.gap)?+p.gap:0};return o})};
+  const fits=list=>{const l=line(list),e=l[l.length-1];return l.length===1||e.x+e.w<=s.roomX-1000};
   for(const floor of [1,3]){
-   let row=1,prevCategory="",prevWidth=0,prevGap=0,prevId="",cursor=startX,used=0;
-   active.filter(p=>floorOf(p)===floor).forEach((p,i)=>{
-    const cat=String(p.category||p.type||"Other"),w=Math.max(0,+p.width||0),d=Math.max(0,+p.depth||0);
-    const lg=used>0&&(w>LONG_PANEL||prevWidth>LONG_PANEL)?longGap(s):0;
-    const change=prevCategory&&cat!==prevCategory,gapMin=change?Math.max(1000,+s.categoryGap||1000,lg):lg;
-    const inter=Math.max(prevGap,gapMin); // "Gap after" of the previous panel, unless a rule needs more
-    if(used>0&&cursor+w+inter>s.roomX-1000){row++;cursor=startX;used=0;}
-    const r=Math.min(row,count),k=Math.min(Math.max(0,r-1),Math.max(0,cutN-1));
-    if(used)cursor+=inter;
-    const y=cutN?CUT_START+k*(lane+cutW)+(cutW-d)/2:CUT_START+(r-1)*(lane+cutW)+(lane-d)/2;
-    placements.push({id:p.id||"Panel "+(i+1),type:root.PanelColors.typeName(p.type),floor,row:r,x:s.direction==="-x"?s.roomX-cursor-w:cursor,y,w,d,h:heightOf(p,s),frontDir:rowFront(s,floor,r),front:Math.max(0,+p.front||0),rear:Math.max(0,+p.rear||0),raw:p,categoryGap:used?inter:0,gapFrom:used?prevId:"",gapMin:used?gapMin:0});
-    cursor+=w;used++;prevCategory=cat;prevWidth=w;prevGap=Number.isFinite(+p.gap)?+p.gap:0;prevId=p.id;
-   });
+   const mine=active.filter(p=>floorOf(p)===floor),pos=new Map(mine.map((p,i)=>[p,i])),rows=Array.from({length:count},()=>[]);
+   mine.forEach(p=>{const r=fixedRowOf(p);if(r)rows[Math.min(r,count)-1].push(p)});
+   let at=0;const join=(r,p)=>[...rows[r],p].sort((a,b)=>pos.get(a)-pos.get(b));
+   mine.forEach(p=>{if(fixedRowOf(p))return;while(at<count-1&&!fits(join(at,p)))at++;rows[at]=join(at,p)});
+   rows.forEach((list,i)=>line(list).forEach(o=>{
+    const p=o.p,r=i+1,d=Math.max(0,+p.depth||0),k=Math.min(i,Math.max(0,cutN-1));
+    const y=cutN?CUT_START+k*(lane+cutW)+(cutW-d)/2:CUT_START+i*(lane+cutW)+(lane-d)/2;
+    placements.push({id:p.id||"Panel "+(pos.get(p)+1),type:root.PanelColors.typeName(p.type),floor,row:r,x:s.direction==="-x"?s.roomX-o.x-o.w:o.x,y,w:o.w,d,h:heightOf(p,s),frontDir:rowFront(s,floor,r),front:Math.max(0,+p.front||0),rear:Math.max(0,+p.rear||0),raw:p,categoryGap:o.gap,gapFrom:o.from,gapMin:o.gapMin});
+   }));
   }
   return {placements,lane,cutN,cutW,rowCount:count,cutouts:Array.from({length:cutN},(_,i)=>CUT_START+i*(lane+cutW))};
  }
@@ -51,5 +56,5 @@
    +layers.map(([l,c])=>pair(0,"LAYER")+pair(2,l)+pair(70,0)+pair(62,c)+pair(6,"CONTINUOUS")).join("")
    +pair(0,"ENDTAB")+pair(0,"ENDSEC")+pair(0,"SECTION")+pair(2,"ENTITIES")+e.join("")+pair(0,"ENDSEC")+pair(0,"EOF");
  }
- root.LayoutRules={place,buildDxf,floorOf,rowFront,heightOf,longGap,LONG_PANEL};
+ root.LayoutRules={place,buildDxf,floorOf,fixedRowOf,rowFront,heightOf,longGap,LONG_PANEL};
 })(globalThis);

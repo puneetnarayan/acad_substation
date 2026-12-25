@@ -30,6 +30,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - In the input tabs, **Edit** starts an editing session (clicking a field also does). **Cancel** restores the values from its start. GitHub auto-publishing waits for **Save**.
 - **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
 - **Floor** in the panel schedule (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
+- **Row** in the panel schedule is blank for automatic placement. A typed row keeps the panel there, and the automatic panels leave room for it. **Order** decides the position within the row.
 - Colours, category heights, building heights and the front direction of each row are set in the 3D view tab and saved with the project JSON and Excel template.
 - The checks cover panels, bus ducts, openings and AHU against the ceiling, and bus ducts against panels and each other. Panel heights include the base frame and top bus chamber.
 - Starting values: cellar 5,000 mm clear (project input). Panel floor 4,500 mm, slab 200 mm, window sill 900 mm and AHU 2,500 mm are assumptions to be confirmed.
