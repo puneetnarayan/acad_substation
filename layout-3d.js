@@ -186,14 +186,24 @@
    const d=cam.position.distanceTo(ctl.target);if(d<ctl.minDistance)ctl.target.sub(cam.position).setLength(ctl.minDistance).add(cam.position);
    ctl.update();draw();
   }
-  function turn(az,tilt){
-   if(!ren)return;const o=cam.position.clone().sub(ctl.target),q=new T.Spherical().setFromVector3(o);q.theta+=az;q.phi=Math.max(.01,Math.min(ctl.maxPolarAngle,q.phi+tilt));cam.position.setFromSpherical(q).add(ctl.target);ctl.update();draw();
+  /* The direction of the view. turn: degrees clockwise from looking north; tilt: 90 looks straight down, 0 is level, below 0 looks up. */
+  const LOW=90-180*.62,angles=()=>{const q=new T.Spherical().setFromVector3(cam.position.clone().sub(ctl.target));return {turn:((q.theta*180/Math.PI)%360+360)%360,tilt:90-q.phi*180/Math.PI}};
+  let glide=0,mode="move",onTurn=null;
+  const setMode=()=>{if(!ctl)return;const r=mode==="rotate";ctl.mouseButtons={LEFT:r?T.MOUSE.ROTATE:T.MOUSE.PAN,MIDDLE:T.MOUSE.DOLLY,RIGHT:r?T.MOUSE.PAN:T.MOUSE.ROTATE};ctl.touches={ONE:r?T.TOUCH.ROTATE:T.TOUCH.PAN,TWO:T.TOUCH.DOLLY_ROTATE};wrap.classList.toggle("rotating",r)};
+  function aim(turn,tilt){
+   if(!ren)return;const r=cam.position.distanceTo(ctl.target),q=new T.Spherical(r,Math.max(.0001,(90-Math.max(LOW,Math.min(90,tilt)))*Math.PI/180),turn*Math.PI/180);cam.position.setFromSpherical(q).add(ctl.target);ctl.update();draw();
+  }
+  // Turn there in a quarter of a second, the shorter way round.
+  function aimTo(turn,tilt){
+   if(!ren)return;cancelAnimationFrame(glide);const a=angles(),d=((turn-a.turn)%360+540)%360-180,t0=performance.now();if(matchMedia("(prefers-reduced-motion: reduce)").matches)return aim(turn,tilt);
+   const step=t=>{const k=Math.max(0,Math.min(1,(t-t0)/250)),e=k*(2-k);aim(a.turn+d*e,a.tilt+(tilt-a.tilt)*e);if(k<1)glide=requestAnimationFrame(step)};glide=requestAnimationFrame(step);
   }
   const draw=()=>{if(raf||!ren)return;raf=requestAnimationFrame(()=>{raf=0;const w=box.clientWidth,h=box.clientHeight;if(!w||!h||!M)return;
    if(ren.domElement.clientWidth!==w||ren.domElement.clientHeight!==h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
    const c=cam.position,{L,W}=M.dim;walls.forEach(g=>{const s=g.userData.side;g.visible=!(s==="S"&&c.z>0||s==="N"&&c.z<-W||s==="W"&&c.x<0||s==="E"&&c.x>L)});
-   ren.render(sc,cam);placeTags(w,h)})};
+   ren.render(sc,cam);placeTags(w,h);onTurn?.(angles())})};
   function view(name){
+   cancelAnimationFrame(glide);
    if(!M||!ren)return;const {L,W,H,C,t,top}=M.dim,low=M.dim.low,ext=M.dim.ext;
    cam.aspect=box.clientWidth/Math.max(1,box.clientHeight);cam.updateProjectionMatrix();
    const row=r=>M.placements.filter(p=>p.row===r&&p.floor===(M.show.all?1:M.show.floor)),r1=row(1),r2=row(2);
@@ -211,13 +221,13 @@
   }
   function start(){
    T=root.THREE;ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));wrap.prepend(ren.domElement);ren.domElement.style.cssText="display:block;touch-action:none";
-   sc=new T.Scene();sc.background=new T.Color("#dfe5e9");cam=new T.PerspectiveCamera(38,1,.1,2500);ctl=new T.MapControls(cam,wrap);wrap.style.touchAction="none";ctl.maxPolarAngle=Math.PI*.62;ctl.minDistance=1.5;ctl.addEventListener("change",draw);
+   sc=new T.Scene();sc.background=new T.Color("#dfe5e9");cam=new T.PerspectiveCamera(38,1,.1,2500);ctl=new T.MapControls(cam,wrap);wrap.style.touchAction="none";ctl.maxPolarAngle=Math.PI*.62;ctl.minDistance=1.5;ctl.addEventListener("change",draw);setMode();wrap.addEventListener("pointerdown",()=>cancelAnimationFrame(glide));
    sc.add(new T.HemisphereLight(0xffffff,0x9aa4ad,.75));const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(-30,60,45);sc.add(sun);
    const ray=new T.Raycaster(),at=e=>{const b=wrap.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);return ray.intersectObjects(pick.filter(o=>o.parent.visible),false)[0]?.object};
    let down;wrap.addEventListener("pointerdown",e=>down=e.button?null:{x:e.clientX,y:e.clientY,tag:e.target.closest(".tag3d")?._it?.edit});
    wrap.addEventListener("pointerup",e=>{const d=down;down=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;edit(d.tag||at(e)?.userData.edit)});
    tags.addEventListener("click",e=>{const it=e.target.closest(".tag3d")?._it;if(it?.edit&&e.detail===0)edit(it.edit)}); // keyboard
-   wrap.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")return;const o=e.target.closest(".tag3d")?null:at(e);wrap.style.cursor=o?"pointer":"grab";if(o!==hover){hover=o;mark();draw()}});
+   wrap.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")return;const o=e.target.closest(".tag3d")?null:at(e);wrap.style.cursor=o?"pointer":"";if(o!==hover){hover=o;mark();draw()}});
    wrap.addEventListener("wheel",e=>{e.preventDefault();e.stopImmediatePropagation();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);zoomAt(Math.exp(Math.max(-240,Math.min(240,d))*.0016),e.clientX,e.clientY)},{capture:true,passive:false});
    wrap.addEventListener("dblclick",e=>zoomAt(.5,e.clientX,e.clientY));
   }
@@ -229,7 +239,30 @@
    busy=false;
   }
   new ResizeObserver(()=>{if(dirty&&box.clientWidth)refresh();else draw()}).observe(box);
-  return {refresh,view,zoom:zoomAt,turn,clear:()=>{selKey="";mark();draw()}};
+  return {refresh,view,zoom:zoomAt,angles:()=>ren?angles():null,aim,aimTo,drag:m=>{mode=m;setMode()},set onTurn(f){onTurn=f},clear:()=>{selKey="";mark();draw()}};
  }
- root.Layout3D={checkHeights,create};
+ /* The rotate control. Drag the ring to turn, drag the building to turn and tilt, move the slider to tilt. Shift gives steps of 15 degrees. */
+ function turnDial(box,v){
+  box.innerHTML='<div class="dialrow"><svg class="dial" viewBox="-62 -62 124 124" role="slider" tabindex="0" aria-label="Rotate the view" aria-valuemin="0" aria-valuemax="359"><title>Drag the ring to turn. Drag the building to turn and tilt. Double-click to face north</title><circle class="ring" r="50"/><g class="rose"></g><path class="here" d="M-4.500 -61.500h9l-4.500 6z"/><circle class="hub" r="37"/><g class="house"></g></svg><label class="tilt" title="Tilt: up looks from above, down looks from the side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M8 10.500l4 4 4-4M4 20h16"/></svg><input type="range" min="-20" max="90" step="1" aria-label="Tilt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h11M10.500 8l4 4-4 4M20 4v16"/></svg></label></div><output></output>';
+  const svg=box.querySelector(".dial"),rose=svg.querySelector(".rose"),house=svg.querySelector(".house"),tilt=box.querySelector("input"),out=box.querySelector("output"),SIDES=[["N",0,180,"north"],["E",90,90,"east"],["S",180,0,"south"],["W",270,270,"west"]];
+  rose.innerHTML=Array.from({length:24},(_,i)=>i%6?'<path d="M0 -'+(i%3?47:45)+'V-52" transform="rotate('+i*15+')"/>':"").join("")+SIDES.map(([t,a,to,name])=>'<g class="side'+(t==="N"?" north":"")+'" data-to="'+to+'"><title>See the '+name+' side</title><circle r="8"/><text>'+t+'</text></g>').join("");
+  let now={turn:0,tilt:45},press=null;const rad=Math.PI/180,near=a=>((a+180)%360+360)%360-180;
+  v.onTurn=a=>{
+   now=a;rose.setAttribute("transform","rotate("+a.turn+")");rose.querySelectorAll(".side").forEach((g,i)=>g.setAttribute("transform","rotate("+SIDES[i][1]+") translate(0 -46) rotate("+(-SIDES[i][1]-a.turn)+")"));
+   // The small building shows which way the model faces: x east, y north, z up.
+   const c=Math.cos(a.turn*rad),s=Math.sin(a.turn*rad),u=Math.sin(a.tilt*rad),k=Math.cos(a.tilt*rad),p=(x,y,z)=>[x*c+y*s,-(z*k+(-x*s+y*c)*u)],X=17,Y=12,Z=9,pt=l=>l.map(q=>p(...q).map(n=>n.toFixed(1)).join()).join(" ");
+   const faces=[["top",u,[[-X,-Y,Z],[X,-Y,Z],[X,Y,Z],[-X,Y,Z]]],["base",-u,[[-X,-Y,-Z],[X,-Y,-Z],[X,Y,-Z],[-X,Y,-Z]]],["s",c*k,[[-X,-Y,-Z],[X,-Y,-Z],[X,-Y,Z],[-X,-Y,Z]],[[-4,-Y,-Z],[4,-Y,-Z],[4,-Y,4],[-4,-Y,4]]],["n",-c*k,[[-X,Y,-Z],[X,Y,-Z],[X,Y,Z],[-X,Y,Z]]],["e",s*k,[[X,-Y,-Z],[X,Y,-Z],[X,Y,Z],[X,-Y,Z]]],["w",-s*k,[[-X,-Y,-Z],[-X,Y,-Z],[-X,Y,Z],[-X,-Y,Z]]]];
+   house.innerHTML=faces.filter(f=>f[1]>.001).map(f=>'<polygon class="f-'+f[0]+'" points="'+pt(f[2])+'"/>'+(f[3]?'<polygon class="door" points="'+pt(f[3])+'"/>':"")).join("");
+   const t=Math.round(a.turn)%360,l=Math.round(a.tilt);if(document.activeElement!==tilt||!press)tilt.value=l;out.textContent="Turn "+t+"° · Tilt "+l+"°";svg.setAttribute("aria-valuenow",t);svg.setAttribute("aria-valuetext","Turn "+t+" degrees, tilt "+l+" degrees");
+  };
+  const at=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)*124/b.width,y=(e.clientY-b.top-b.height/2)*124/b.height;return {x,y,r:Math.hypot(x,y),a:Math.atan2(x,-y)/rad}},snap=(n,e)=>e.shiftKey?Math.round(n/15)*15:n;
+  svg.addEventListener("pointerdown",e=>{if(e.button||!v.angles())return;const q=at(e);if(q.r>62)return;press={...q,last:q.a,turn:now.turn,tilt:now.tilt,ring:q.r>37,side:e.target.closest(".side"),moved:false,cx:e.clientX,cy:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add("on")});
+  svg.addEventListener("pointermove",e=>{if(!press)return;if(!press.moved&&Math.hypot(e.clientX-press.cx,e.clientY-press.cy)<3)return;press.moved=true;const q=at(e);
+   if(press.ring){press.turn+=near(q.a-press.last);press.last=q.a;v.aim(snap(press.turn,e),now.tilt)}else v.aim(snap(press.turn-(q.x-press.x)*1.500,e),snap(press.tilt+(q.y-press.y)*1.500,e))});
+  const end=e=>{const d=press;press=null;svg.classList.remove("on");if(e.type==="pointerup"&&d&&!d.moved&&d.side)v.aimTo(+d.side.dataset.to,now.tilt>75?35:now.tilt)};svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",end);
+  svg.addEventListener("dblclick",e=>{if(!e.target.closest(".side"))v.aimTo(0,now.tilt)});
+  svg.addEventListener("keydown",e=>{const n=e.shiftKey?15:5,d={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,n],ArrowDown:[0,-n]}[e.key];if(e.key==="Home"){e.preventDefault();v.aimTo(0,now.tilt)}else if(d){e.preventDefault();v.aim(now.turn+d[0],now.tilt+d[1])}});
+  tilt.addEventListener("input",()=>v.aim(now.turn,+tilt.value));
+ }
+ root.Layout3D={checkHeights,create,turnDial};
 })(globalThis);

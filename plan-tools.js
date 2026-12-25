@@ -16,22 +16,15 @@ function panelsReplaced(){if(state.txPlaceholder)delete state.transformers}
 function renameFeeds(from,to){(state.transformers||[]).forEach(t=>{if(t.feeds===from)t.feeds=to});state.buses.forEach(b=>{if(b.connected===from)b.connected=to})}
 function nextTransformerNo(list){return list.reduce((m,t)=>Math.max(m,parseInt(String(t.id||"").replace(/\D/g,""),10)||0),0)+1}
 function renderTransformers(){
- const s=readSettings(),geom=calculatePlacements(s),feed=txFeed(s,geom),fed=p=>/pmcc|pcc|6\.6\s*kv/i.test(p.type||"")&&!/imcc/i.test(p.type||"");
- const opts=v=>{const o=p=>'<option value="'+esc(p.id)+'"'+(p.id===v?" selected":"")+'>'+esc(p.id)+'</option>',a=state.panels.filter(fed),b=state.panels.filter(p=>!fed(p));
-  return '<option value="">No bus duct</option>'+(v&&!state.panels.some(p=>p.id===v)?'<option value="'+esc(v)+'" selected>'+esc(v)+' (not found)</option>':"")+(a.length?'<optgroup label="PMCC, PCC and 6.6 kV">'+a.map(o).join("")+'</optgroup>':"")+(b.length?'<optgroup label="Other panels">'+b.map(o).join("")+'</optgroup>':"")};
- const cell=(t,i,[k,l,type])=>{const at='data-tx="'+i+'" data-k="'+k+'" aria-label="'+esc(l+" for "+t.id)+'"';
-  return type==="side"?'<select '+at+'>'+["South","North","East","West"].map(v=>'<option'+(t.side===v?" selected":"")+'>'+v+'</option>').join("")+'</select>':type==="feeds"?'<select '+at+'>'+opts(t.feeds)+'</select>':'<input '+at+' type="'+type+'" value="'+esc(t[k])+'"'+(k==="position"&&feed[i]?' placeholder="Auto: '+Math.round(feed[i].c)+'"':k==="ductBend"&&feed[i]?.duct?' placeholder="'+(feed[i].straight?"Straight":"Auto: "+Math.round(feed[i].bend))+'"':k==="ductEnd"&&feed[i]?.target?' placeholder="Auto: '+Math.round(feed[i].mid[0]-feed[i].target.x)+'"':"")+'>'};
- const box=$("transformerTable");
- box.innerHTML=state.transformers.length?"<table><thead><tr>"+TX_FIELDS.map(f=>"<th>"+f[1]+""+"</th>").join("")+"<th></th></tr></thead><tbody>"+state.transformers.map((t,i)=>"<tr>"+TX_FIELDS.map(f=>"<td>"+cell(t,i,f)+"</td>").join("")+'<td><button class="btn danger" type="button" data-tx-del="'+i+'">Remove</button></td></tr>').join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No transformers in this substation. Add one, or suggest a set from the panel schedule.</p>';
- box.querySelectorAll("[data-tx]").forEach(el=>el.addEventListener("change",()=>{const t=state.transformers[+el.dataset.tx],k=el.dataset.k;t[k]=el.type==="number"&&el.value!==""?Number(el.value):el.value;if(k==="feeds"||k==="side")t.ductEnd=t.ductBend="";delete state.txPlaceholder;persist()}));
- box.querySelectorAll("[data-tx-del]").forEach(el=>el.addEventListener("click",()=>{state.transformers.splice(+el.dataset.txDel,1);delete state.txPlaceholder;persist()}));
+ const s=readSettings(),geom=calculatePlacements(s),feed=txFeed(s,geom);
+ renderGrid("transformerTable");
  $("txPlaceholderNote").hidden=!state.txPlaceholder;
  const runs=lineups(geom,s);
- $("lineupDuctTable").innerHTML=runs.length?"<table><thead><tr>"+["Panel lineup","Floor","Cutout","Panels","Fed by","Bus ducts"].map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+runs.map((run,i)=>{const list=feed.filter(f=>run.includes(f.target)),name=run[0].type+": "+run[0].id+(run.length>1?" to "+run[run.length-1].id:"");
-  return "<tr>"+[name,run[0].floor,run[0].row,run.length,list.map(f=>f.id).join(", ")||"None"].map(v=>"<td>"+esc(v)+"</td>").join("")+'<td><input type="number" min="0" max="'+MAX_DUCTS+'" step="1" data-lineup="'+i+'" value="'+list.length+'" aria-label="Bus ducts to '+esc(name)+'"></td></tr>'}).join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No panels in this substation.</p>';
+ $("lineupDuctTable").innerHTML=runs.length?'<table><thead><tr class="groups"><th class="g-calc" colspan="5"><span>Calculated</span></th><th class="g-entry"><span>Your entries</span></th></tr><tr class="heads">'+["Panel lineup","Floor","Cutout","Panels","Fed by","Bus ducts"].map((h,i)=>'<th'+(i<5?' class="h-calc"':"")+">"+h+"</th>").join("")+"</tr></thead><tbody>"+runs.map((run,i)=>{const list=feed.filter(f=>run.includes(f.target)),name=run[0].type+": "+run[0].id+(run.length>1?" to "+run[run.length-1].id:"");
+  return "<tr>"+[name,run[0].floor,run[0].row,run.length,list.map(f=>f.id).join(", ")||"None"].map(v=>'<td class="calc">'+esc(v)+"</td>").join("")+'<td class="entry"><input type="number" min="0" max="'+MAX_DUCTS+'" step="1" data-lineup="'+i+'" value="'+list.length+'" aria-label="Bus ducts to '+esc(name)+'"></td></tr>'}).join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No panels in this substation.</p>';
  $("lineupDuctTable").querySelectorAll("[data-lineup]").forEach(el=>el.addEventListener("change",()=>{setLineupDucts(runs[+el.dataset.lineup].map(p=>p.id),el.value);persist()}));
  const ops=feed.filter(f=>f.opening);
- $("ductOpeningTable").innerHTML=ops.length?"<table><thead><tr>"+["Opening","Transformer","Panel","Floor","Wall","Start along wall (mm)","Width (mm)","Height (mm)","Bottom above panel floor (mm)"].map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+ops.map(f=>"<tr>"+[f.opening.id,f.id,f.target.id,f.floor,f.side,Math.round(f.opening.position),f.opening.width,f.opening.height,f.opening.bottom].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No bus duct openings yet. Choose a panel under "Bus duct to panel".</p>';
+ $("ductOpeningTable").innerHTML=ops.length?'<table><thead><tr class="groups"><th class="g-calc" colspan="9"><span>Calculated</span></th></tr><tr class="heads">'+["Opening","Transformer","Panel","Floor","Wall","Start along wall (mm)","Width (mm)","Height (mm)","Bottom above panel floor (mm)"].map(h=>'<th class="h-calc">'+h+"</th>").join("")+"</tr></thead><tbody>"+ops.map(f=>"<tr>"+[f.opening.id,f.id,f.target.id,f.floor,f.side,Math.round(f.opening.position),f.opening.width,f.opening.height,f.opening.bottom].map(v=>'<td class="calc">'+esc(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No bus duct openings yet. Choose a panel under "Bus duct to panel".</p>';
 }
 // Unbroken runs of one panel type in a row, in lineup order.
 function lineups(geom,s){
@@ -53,7 +46,6 @@ function setLineupDucts(ids,n){
   t.feeds=to;t.ductEnd=t.ductBend="";
  }
 }
-function addTransformer(){state.transformers.push(LayoutRules.newTransformer(nextTransformerNo(state.transformers)));persist()}
 async function suggestTransformersAgain(){
  const list=LayoutRules.suggestTransformers(state.panels);if(!list.length){notify("No PMCC, PCC or 6.6 kV panels were found in this substation.");return}
  if(state.transformers.length&&!await ask("Replace the "+state.transformers.length+" transformer(s) in this substation with "+list.length+" suggested from the panel list?",{ok:"Replace"}))return;
@@ -161,14 +153,6 @@ function movePanelByTable(p,k,value){
  if(floor===was.floor&&row===was.row){p[k]=value;return ""}
  let r;for(const n of k==="floor"?[row,...Array.from({length:dropRows(s)},(_,i)=>i+1)]:[row]){r=placeInRow(state.panels,[p],s,{floor,row:n,at:lineupX(was,s)});if(!r.error)break}
  return r.error?p.id+": "+r.error:""; // the table keeps its order; only the order numbers change
-}
-const nextPanelId=id=>{const m=String(id||"PNL-0").match(/^(.*?)(\d*)$/),have=new Set(state.panels.map(p=>p.id));let n=(parseInt(m[2],10)||0)+1;const at=()=>m[1]+(m[2]?"":"-")+String(n).padStart(Math.max(2,m[2].length),"0");while(have.has(at()))n++;return at()};
-/* A copy goes into the free space nearest to the original, first in its own row. */
-function duplicatePanel(p){
- const s=readSettings(),was=calculatePlacements(s).placements.find(q=>q.raw===p),copy={...p,id:nextPanelId(p.id),fixedX:"",order:Math.max(0,...state.panels.map(q=>+q.order||0))+1};let r={error:"x"};
- if(was)for(const row of [was.row,...Array.from({length:dropRows(s)},(_,i)=>i+1).filter(n=>n!==was.row)]){r=placeInRow(state.panels,[copy],s,{floor:was.floor,row,at:lineupX(was,s)+was.w});if(!r.error)break}
- state.panels.splice(state.panels.indexOf(p)+1,0,copy);
- persist();const now=calculatePlacements(readSettings()).placements.find(q=>q.raw.id===copy.id);notify(copy.id+" added"+(now?" on floor "+now.floor+", row "+now.row:"")+(r.error&&was?". There is no free space for it; see Issues":"")+".",!!(r.error&&was));return copy.id;
 }
 async function arrangePanels(){
  if(!state.panels.some(p=>LayoutRules.fixedRowOf(p)||LayoutRules.fixedXOf(p)!==null)){notify("All panels are placed automatically already.",false);return}

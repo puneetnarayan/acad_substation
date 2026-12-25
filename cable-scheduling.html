@@ -11,9 +11,8 @@
     .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:11px}.page-head p{margin:0;color:var(--mute)}.page-head>div:first-child{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
     .notice{border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--mute);padding:7px 10px;margin-bottom:12px}.notice strong{color:var(--ink)}
     .grid{margin-bottom:12px}.grid .card{margin:0}.metric-label,.metric-note,.footer-note{color:var(--mute)}.metric-value{font-size:21px;font-weight:650}.section-title{font-size:14px;font-weight:650;margin:0 0 8px}
-    .table-wrap{max-height:calc(100vh - 150px)}td{border-right:1px solid var(--line2)}td.empty{color:var(--mute)}td[contenteditable]{min-width:70px;height:30px}td[contenteditable]:hover{box-shadow:inset 0 0 0 1px var(--field)}td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px;background:var(--card)}
-    .flagged-cell{background:var(--warnbg)!important}
-    .toggle3d{display:flex;align-items:center;gap:5px}td>.rowpick{min-width:0;width:16px;height:16px;min-height:0;display:block}#validationTable td:nth-child(3){white-space:normal;min-width:300px}#validationTable td:last-child{width:1%}.tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center}.tier-track{height:14px;border-radius:4px;background:var(--head);overflow:hidden}.tier-fill{height:100%;background:var(--accline)}.tier span{white-space:nowrap}
+    .table-wrap{max-height:calc(100vh - 150px)}.gridt.table-wrap{max-height:calc(100vh - 178px)}td.empty{color:var(--mute)}td[contenteditable]{min-width:70px;cursor:cell}td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px;background:var(--card)!important}td[data-new]:empty::before{content:attr(data-hint);color:var(--good)}td[data-new]{background:var(--card)}
+    .toggle3d{display:flex;align-items:center;gap:5px}#validationTable td:nth-child(3){white-space:normal;min-width:300px}#validationTable td:last-child{width:1%}.tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center}.tier-track{height:14px;border-radius:4px;background:var(--head);overflow:hidden}.tier-fill{height:100%;background:var(--accline)}.tier span{white-space:nowrap}
     .empty-state{padding:22px 12px;text-align:center;color:var(--mute);border:1px dashed var(--field);border-radius:8px}.footer-note{margin-top:10px}
   </style>
 </head>
@@ -187,9 +186,9 @@ document.addEventListener('input',event=>{
  if(!cell)return;
  const sheet=cell.dataset.editSheet,row=Number(cell.dataset.editRow),field=cell.dataset.editField;
  if(!Array.isArray(sampleData[sheet])||!sampleData[sheet][row])return;
- const value=cell.innerText.replace(/\u00a0/g,' ').trim();
+ const value=cell.innerText.replace(/\u00a0/g,' ').trim();if(stepCell!==cell){keepStep(sheet);stepCell=cell;}
  sampleData[sheet][row][field]=value;
- cell.classList.toggle('flagged-cell',value==='');bulkUndo=null;const undoBtn=document.getElementById('bulkUndo');if(undoBtn)undoBtn.hidden=true;
+ cell.classList.toggle('flagged-cell',value===''&&!(ownColumns[sheet]||[]).includes(field));
  cell.title=value===''?'Missing input — requires review':'Edited; calculations refresh automatically';
  scheduleCalculationRefresh();
 });
@@ -197,30 +196,74 @@ document.addEventListener('change',event=>{
  if(event.target.matches('input,select,textarea'))scheduleCalculationRefresh();
 });
 
-/* Search, filter and bulk edit of the cable tables. The state is kept while a page is drawn again. */
+/* The Excel-style table of a cable page: the same look and buttons as the layout tables (grid.js). The state is kept while a page is drawn again. */
 const ALWAYS_SHOWN={Tray_Master:['Tray_ID','Tray_Type','Width_mm','Tier','Used_Width_mm']},NEEDED=['Width_mm','Tier','Tray_Type'];
 // Fields that a check needs come first, even before they have a value.
 const columnRank=(k,always,keys)=>always.includes(k)?always.indexOf(k):100+keys.indexOf(k);
-let cablePicked=new Set(),bulkUndo=null;
-const fromLayout=(sheet,r)=>['Equipment_Master','Panel_Layout'].includes(sheet)&&(sheet==='Panel_Layout'||String(r.Source_App||'').includes('acad_substation'));
+const fromLayout=(sheet,r)=>['Equipment_Master','Panel_Layout','Project_Settings'].includes(sheet)&&(sheet!=='Equipment_Master'||String(r.Source_App||'').includes('acad_substation'));
+/* The layout writes these again after every change, so they are grey and cannot be typed. Its tray rows are fixed too: one for each cutout. */
+const TRAY_FROM_LAYOUT=['Tray_ID','Row','Substation_Count','Cutout_Row','Cutout_Width_mm','Room_Length_mm','Room_Depth_mm','Source_App','Source_File','Layout_Updated_At','Master_Data_Status','Review_Status'];
+const fixedRows=sheet=>['Panel_Layout','Project_Settings','Tray_Master'].includes(sheet),lockedCell=(sheet,r,k)=>fromLayout(sheet,r)||sheet==='Tray_Master'&&TRAY_FROM_LAYOUT.includes(k);
+const START_KEYS={Equipment_Master:['Equipment_ID','Tag','Type','Service'],Equipment_Rows:['Equipment_ID','Service'],Cable_Spec_Master:['Cable_Spec_ID'],Cable_Schedule:['Cable_ID'],Route_Master:['Route_ID'],Route_Segments:['Route_ID','Tray_ID']};
+let cablePicked=new Set(),cableRow=null,stepCell=null;
+/* Undo for the table on the page: copies of its rows and own columns, for each substation and table. */
+const cableSteps={},stepsOf=sheet=>cableSteps[activeEcrStorageKey+'|'+sheet]??={back:[],on:[]},sheetCopy=sheet=>JSON.stringify([sampleData[sheet]||[],ownColumns[sheet]||[]]);
+function keepStep(sheet){const s=stepsOf(sheet);s.back.push(sheetCopy(sheet));if(s.back.length>30)s.back.shift();s.on=[];stepCell=null;stepButtons(sheet);}
+function stepButtons(sheet){const s=stepsOf(sheet),u=document.getElementById('cableUndo'),r=document.getElementById('cableRedo');if(u){u.disabled=!s.back.length;r.disabled=!s.on.length;}}
 function cableTools(sheet,keys){
- const page=currentPage,rows=sampleData[sheet],box=document.getElementById('cableTools'),table=box.nextElementSibling.querySelector('table'),trs=[...table.tBodies[0].rows],key=activeEcrStorageKey+'|'+sheet;
- if(toolState.page!==page)toolState={page,q:'',missing:false};cablePicked=new Set(rows.filter(r=>cablePicked.has(r)));
- box.innerHTML='<input type="search" id="cableSearch" placeholder="Search" aria-label="Search the table"><label class="toggle3d"><input type="checkbox" id="cableMissing"> With missing values</label><span class="hint" id="cableShown" role="status"></span><button class="btn" type="button" id="bulkUndo">Undo bulk change</button><div class="bulk" role="group" aria-label="Change the ticked rows"><b></b><select aria-label="Field to change">'+keys.slice(1).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(k.replace(/_/g,' '))+'</option>').join('')+'</select><input type="text" placeholder="New value" aria-label="New value"><button class="btn primary" type="button" data-do="apply">Apply</button><button class="btn danger" type="button" data-do="delete">Delete</button></div>';
- const $q=id=>document.getElementById(id),bulk=box.querySelector('.bulk'),field=bulk.querySelector('select'),value=bulk.querySelector('input');$q('cableSearch').value=toolState.q;$q('cableMissing').checked=toolState.missing;$q('bulkUndo').hidden=bulkUndo?.key!==key;if(keys.includes(toolState.field))field.value=toolState.field;field.onchange=()=>toolState.field=field.value;
- const head=table.tHead.rows[0],th=document.createElement('th'),all=document.createElement('input');all.type='checkbox';all.setAttribute('aria-label','Tick all rows shown');th.append(all);head.prepend(th);
- trs.forEach((tr,i)=>{const td=document.createElement('td'),c=document.createElement('input');c.type='checkbox';c.className='rowpick';c.disabled=fromLayout(sheet,rows[i]);td.title=c.disabled?'This row comes from the layout. Change it on the Panels page.':'';c.setAttribute('aria-label','Tick '+(rows[i][keys[0]]||'row '+(i+1)));c.onchange=()=>{c.checked?cablePicked.add(rows[i]):cablePicked.delete(rows[i]);count();};td.append(c);tr.prepend(td);});
- const count=()=>{const shown=trs.filter(t=>!t.hidden),can=shown.filter(t=>!t.cells[0].firstChild.disabled).length,n=cablePicked.size;trs.forEach((t,i)=>t.cells[0].firstChild.checked=cablePicked.has(rows[i]));all.checked=n>0&&n===can;all.indeterminate=n>0&&n<can;all.disabled=!can;bulk.hidden=!n;bulk.querySelector('b').textContent=n+' ticked';$q('cableShown').textContent=shown.length<trs.length?shown.length+' of '+trs.length+' shown':trs.length+' record'+(trs.length===1?'':'s');};
- const filter=()=>{toolState.q=$q('cableSearch').value;toolState.missing=$q('cableMissing').checked;const words=toolState.q.toLowerCase().split(/\s+/).filter(Boolean);
-  trs.forEach((t,i)=>{const text=Object.values(rows[i]).join(' ').toLowerCase();t.hidden=!words.every(w=>text.includes(w))||toolState.missing&&!t.querySelector('.flagged-cell');if(t.hidden)cablePicked.delete(rows[i]);});count();};
- $q('cableSearch').oninput=filter;$q('cableMissing').onchange=filter;all.onchange=()=>{trs.forEach((t,i)=>{if(!t.hidden&&!t.cells[0].firstChild.disabled)all.checked?cablePicked.add(rows[i]):cablePicked.delete(rows[i]);});count();};
- const done=msg=>{refreshCalculationsNow();renderModule(page);notify(msg,false);},keep=()=>bulkUndo={key,sheet,rows:JSON.parse(JSON.stringify(rows))};
- const apply=()=>{const n=cablePicked.size,name=field.selectedOptions[0].textContent,v=value.value.trim();if(!n)return;keep();cablePicked.forEach(r=>r[field.value]=v);toolState.field=field.value;done(name+(v===''?' cleared':' set to '+v)+' in '+n+' row'+(n===1?'':'s')+'.');};
+ const page=currentPage,rows=sampleData[sheet]||=[],box=document.getElementById('cableTools'),wrap=box.nextElementSibling,table=wrap.querySelector('table'),trs=[...table.tBodies[0].rows],own=ownColumns[sheet]||[],fixed=fixedRows(sheet);
+ if(toolState.page!==page)toolState={page,q:'',missing:false};toolState.colf??={};cablePicked=new Set(rows.filter(r=>cablePicked.has(r)));if(!rows.includes(cableRow))cableRow=null;
+ const label=k=>k.replace(/_/g,' '),plural=(n,t)=>n+' '+t+(n===1?'':'s'),val=(r,k)=>String(r[k]??''),open=keys.filter(k=>!(sheet==='Tray_Master'&&TRAY_FROM_LAYOUT.includes(k)));
+ box.innerHTML='<div class="gridbar">'+(fixed?'':'<button class="btn add" type="button" data-do="row">+ Row</button><button class="btn add" type="button" data-do="several">+ Several…</button>')+(sheet==='Panel_Layout'||sheet==='Project_Settings'?'':'<button class="btn add" type="button" data-do="column">+ Column…</button>')+(fixed?'':'<button class="btn act" type="button" data-do="copy" title="Add a copy of the chosen rows">Copy row</button><button class="btn act" type="button" data-do="delete">Remove</button>')+'<button class="btn act" type="button" id="cableUndo">↶ Undo</button><button class="btn act" type="button" id="cableRedo">↷ Redo</button><span class="sp"></span><span class="hint" id="cableShown" role="status"></span><button class="btn" type="button" id="cableClear">Clear filter</button><label class="checkpill"><input type="checkbox" id="cableMissing"><span></span></label><input type="search" id="cableSearch" placeholder="Find" aria-label="Find in the table"></div>'
+  +'<div class="bulk" role="group" aria-label="Change the chosen rows"><b></b><span>Set</span><select aria-label="Field to change">'+open.slice(sheet==='Tray_Master'?0:1).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(label(k))+'</option>').join('')+'</select><span>to</span><input type="text" placeholder="New value" aria-label="New value"><button class="btn primary" type="button" data-do="apply">Apply</button><button class="btn" type="button" data-do="none">Clear choice</button></div>'
+  +(fixed?'':'<div class="quick"><label for="cableQuick">Quick entry</label><input id="cableQuick" type="text" autocomplete="off" placeholder="'+escapeHtml(keys.slice(0,6).map(label).join(', '))+'"><span class="hint">Separate the values with commas</span></div>');
+ const $q=id=>document.getElementById(id),bulk=box.querySelector('.bulk'),field=bulk.querySelector('select'),value=bulk.querySelector('input');$q('cableSearch').value=toolState.q;$q('cableMissing').checked=toolState.missing;if(open.includes(toolState.field))field.value=toolState.field;field.onchange=()=>toolState.field=field.value;stepButtons(sheet);
+ const all=table.tHead.querySelector('.pickall'),picks=trs.map(t=>t.cells[0].querySelector('input'));let last=-1,shift=false;
+ const count=()=>{const shown=trs.filter(t=>!t.hidden),can=shown.filter(t=>!picks[trs.indexOf(t)].disabled).length,n=cablePicked.size;trs.forEach((t,i)=>{picks[i].checked=cablePicked.has(rows[i]);t.classList.toggle('picked',picks[i].checked);t.classList.toggle('cur',rows[i]===cableRow);});all.checked=n>0&&n===can;all.indeterminate=n>0&&n<can;all.disabled=!can;bulk.hidden=!n;bulk.querySelector('b').textContent=plural(n,'row')+' chosen';$q('cableShown').textContent=shown.length<trs.length?shown.length+' of '+trs.length+' shown':plural(trs.length,'record');pill();$q('cableClear').hidden=!(toolState.q||toolState.missing||Object.keys(toolState.colf).length);};
+ const pill=()=>{const n=table.querySelectorAll('.flagged-cell').length,p=box.querySelector('.checkpill');p.hidden=!n&&!toolState.missing;p.querySelector('span').textContent='Missing: '+plural(n,'cell')+' to check';};
+ const filter=()=>{toolState.q=$q('cableSearch').value;toolState.missing=$q('cableMissing').checked;const words=toolState.q.toLowerCase().split(/\s+/).filter(Boolean),cols=Object.entries(toolState.colf);
+  trs.forEach((t,i)=>{const text=Object.values(rows[i]).join(' ').toLowerCase();t.hidden=!words.every(w=>text.includes(w))||toolState.missing&&!t.querySelector('.flagged-cell')||!cols.every(([k,set])=>set.has(val(rows[i],k)));if(t.hidden)cablePicked.delete(rows[i]);});table.querySelectorAll('th[data-col]').forEach(h=>h.classList.toggle('filtered',!!toolState.colf[h.dataset.col]));count();};
+ const sort=(k,dir)=>{toolState.sort=dir?{k,dir}:null;const num=v=>v!==''&&Number.isFinite(Number(v)),order=trs.map((t,i)=>[t,val(rows[i],k),i]);if(dir)order.sort((a,b)=>(a[1]===''?1:0)-(b[1]===''?1:0)||(num(a[1])&&num(b[1])?a[1]-b[1]:a[1].localeCompare(b[1],undefined,{numeric:true}))*dir||a[2]-b[2]);table.tBodies[0].append(...order.map(o=>o[0]));table.querySelectorAll('th[data-col]').forEach(h=>h.setAttribute('aria-sort',dir&&h.dataset.col===k?dir>0?'ascending':'descending':'none'));};
+ const go=(i,k)=>{const c=document.querySelector('#pageContent .gridt tbody [data-edit-row="'+i+'"][data-edit-field="'+CSS.escape(k)+'"]');if(c){c.scrollIntoView({block:'nearest'});c.focus();getSelection().selectAllChildren(c);}};
+ const done=(msg,bad=false)=>{refreshCalculationsNow();renderModule(page);if(msg)notify(msg,bad);};
+ $q('cableSearch').oninput=filter;$q('cableMissing').onchange=filter;$q('cableClear').onclick=()=>{$q('cableSearch').value='';$q('cableMissing').checked=false;toolState.colf={};filter();};
+ all.onchange=()=>{trs.forEach((t,i)=>{if(!t.hidden&&!picks[i].disabled)all.checked?cablePicked.add(rows[i]):cablePicked.delete(rows[i]);});count();};
+ picks.forEach((c,i)=>{c.onclick=e=>{shift=e.shiftKey;};c.onchange=()=>{const now=[...table.tBodies[0].rows],a=now.indexOf(trs[i]),b=shift&&last>=0?now.indexOf(trs[last]):a;now.slice(Math.min(a,b),Math.max(a,b)+1).forEach(t=>{const n=trs.indexOf(t);if(!t.hidden&&!picks[n].disabled)c.checked?cablePicked.add(rows[n]):cablePicked.delete(rows[n]);});last=i;count();};});
+ // New rows
+ const idKey=keys[0],nextId=(id,more)=>{const m=String(id||'').match(/^(.*?)(\d+)$/);if(!m)return '';const have=new Set([...rows,...more].map(r=>val(r,idKey)));let n=+m[2];do n++;while(have.has(m[1]+String(n).padStart(m[2].length,'0')));return m[1]+String(n).padStart(m[2].length,'0');},blank=()=>Object.fromEntries(keys.map(k=>[k,'']));
+ const copyOf=(r,made)=>{const c=JSON.parse(JSON.stringify(r));if('Source_App' in c&&fromLayout(sheet,r))c.Source_App='';c[idKey]=nextId(val(r,idKey),made);return c;};
+ const append=(made,msg)=>{keepStep(sheet);rows.push(...made);cablePicked.clear();done(msg);};
+ const target=()=>{const l=rows.filter(r=>cablePicked.has(r));if(l.length)return l;if(cableRow)return [cableRow];notify('Click a row first, or click the numbers at the left to choose several.',true);return [];};
+ const addText=t=>{const p=t.split(/[,\t]/).map(x=>x.trim());if(p.length>keys.length){notify('Too many values.',true);return false;}if(p[0]&&rows.some(r=>val(r,idKey)===p[0])&&/_ID$/.test(idKey)&&sheet!=='Route_Segments'){notify(p[0]+' is already in the list.',true);return false;}append([{...blank(),...Object.fromEntries(p.map((v,i)=>[keys[i],v]))}]);return true;};
+ const apply=()=>{const n=cablePicked.size,name=field.selectedOptions[0].textContent,v=value.value.trim();if(!n)return;keepStep(sheet);cablePicked.forEach(r=>r[field.value]=v);toolState.field=field.value;done(name+(v===''?' cleared':' set to '+v)+' in '+plural(n,'row')+'.');};
  value.onkeydown=e=>{if(e.key==='Enter')apply();};
- bulk.onclick=async e=>{const w=e.target.dataset.do;if(w==='apply')apply();
-  if(w==='delete'){const gone=new Set(cablePicked),n=gone.size;if(!await ask('Delete '+n+' row'+(n===1?'':'s')+'?',{ok:'Delete',danger:true})||currentPage!==page||sampleData[sheet]!==rows)return;keep();sampleData[sheet]=rows.filter(r=>!gone.has(r));cablePicked.clear();done(n+' row'+(n===1?'':'s')+' deleted.');}};
- $q('bulkUndo').onclick=()=>{sampleData[sheet]=bulkUndo.rows;bulkUndo=null;cablePicked.clear();done('Bulk change undone.');};
- filter();
+ const act={apply,none:()=>{cablePicked.clear();count();},row:()=>{append([blank()]);go(rows.length-1,idKey);},
+  copy:()=>{const from=target();if(!from.length)return;const made=[];from.forEach(r=>made.push(copyOf(r,made)));append(made,plural(made.length,'row')+' added as a copy.');go(rows.length-made.length,idKey);},
+  several:async()=>{const v=await askForm('Add several rows','<label>How many<input name="n" type="number" min="1" max="200" value="5" required></label><label>Same values as<select name="like"><option value="">A blank row</option>'+rows.map((r,i)=>'<option value="'+i+'"'+(r===cableRow?' selected':'')+'>'+escapeHtml(val(r,idKey)||'Row '+(i+1))+'</option>').join('')+'</select></label><label>First '+escapeHtml(label(idKey))+'<input name="id" type="text"></label>');
+   if(!v||currentPage!==page||sampleData[sheet]!==rows)return;const n=Math.max(1,Math.min(200,Math.floor(+v.n||1))),made=[],like=v.like===''?null:rows[v.like];for(let i=0;i<n;i++){const r=like?copyOf(made[i-1]||like,made):blank();if(v.id.trim())r[idKey]=i?nextId(made[i-1][idKey],made):v.id.trim();made.push(r);}append(made,plural(n,'row')+' added.');go(rows.length-n,idKey);},
+  column:async()=>{const v=await askForm('Add your own column','<label>Column name<input name="name" type="text" maxlength="40" required placeholder="Such as Area or Vendor"></label>');if(!v||currentPage!==page||sampleData[sheet]!==rows)return;const k=v.name.trim();if(!k||keys.some(x=>x.toLowerCase()===k.toLowerCase()||label(x).toLowerCase()===k.toLowerCase())){notify(k?'There is already a column '+k+'.':'Enter a name.',true);return;}keepStep(sheet);ownColumns[sheet]=[...own,k];rows.forEach(r=>r[k]??='');done();if(rows.length)go(0,k);},
+  delete:async()=>{const gone=new Set(target().filter(r=>!fromLayout(sheet,r))),n=gone.size;if(!n){if(cableRow)notify('This row comes from the layout. Remove it on the Panels page.',true);return;}if(n>1&&!await ask('Remove '+plural(n,'row')+'? Undo brings them back.',{ok:'Remove',danger:true})||currentPage!==page||sampleData[sheet]!==rows)return;keepStep(sheet);sampleData[sheet]=rows.filter(r=>!gone.has(r));cablePicked.clear();done(plural(n,'row')+' removed. Undo brings '+(n===1?'it':'them')+' back.');}};
+ box.onclick=e=>act[e.target.dataset?.do]?.();
+ const travel=(from,to,said)=>{const s=stepsOf(sheet);if(!s[from].length)return;s[to].push(sheetCopy(sheet));const [r,o]=JSON.parse(s[from].pop());sampleData[sheet]=r;ownColumns[sheet]=o;stepCell=null;cablePicked.clear();done(said);};
+ $q('cableUndo').onclick=()=>travel('back','on','Undone.');$q('cableRedo').onclick=()=>travel('on','back','Redone.');
+ const quick=$q('cableQuick');if(quick)quick.onkeydown=e=>{if(e.key==='Enter'&&quick.value.trim()&&addText(quick.value)){const n=document.getElementById('cableQuick');n.focus();document.querySelector('.gridt tbody tr:last-child')?.scrollIntoView({block:'nearest'});}};
+ // Headings
+ const changeColumn=async(k,remove)=>{if(remove){if(rows.some(r=>val(r,k)!=='')&&!await ask('Remove the column '+k+' and its values? Undo brings it back.',{ok:'Remove',danger:true}))return;}let to='';if(!remove){const v=await askForm('Rename the column','<label>Column name<input name="name" type="text" maxlength="40" required value="'+escapeHtml(k)+'"></label>','Rename');to=v?.name.trim();if(!to||to===k)return;if(keys.some(x=>x!==k&&label(x).toLowerCase()===to.toLowerCase())){notify('There is already a column '+to+'.',true);return;}}if(currentPage!==page||sampleData[sheet]!==rows)return;
+  keepStep(sheet);ownColumns[sheet]=own.map(x=>x===k?to:x).filter(Boolean);rows.forEach(r=>{if(to&&k in r)r[to]=r[k];delete r[k];});delete toolState.colf[k];if(toolState.sort?.k===k)toolState.sort=null;done();};
+ table.tHead.onclick=e=>{const th=e.target.closest('th[data-col]');if(!th)return;const k=th.dataset.col,dir=toolState.sort?.k===k?toolState.sort.dir:0;if(!e.target.closest('.colbtn')){sort(k,dir===1?-1:dir?0:1);return;}
+  columnMenu(th,{dir,sort:d=>sort(k,d),values:rows.map(r=>val(r,k)),chosen:toolState.colf[k],filter:set=>{set?toolState.colf[k]=set:delete toolState.colf[k];filter();},extra:own.includes(k)?[['Rename column',()=>changeColumn(k)],['Remove column',()=>changeColumn(k,true)]]:[]});};
+ table.tHead.onkeydown=e=>{if(e.target.matches('th[data-col]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();}};
+ // Cells
+ table.addEventListener('focusin',e=>{const c=e.target.closest('[data-edit-row]');if(c&&cableRow!==rows[c.dataset.editRow]){cableRow=rows[c.dataset.editRow];count();}});
+ table.addEventListener('input',()=>pill());
+ table.addEventListener('keydown',e=>{const c=e.target;if(c.dataset.new!==undefined){if(['Enter','Tab'].includes(e.key)&&c.innerText.trim()){e.preventDefault();if(addText(c.innerText))go(sampleData[sheet].length-1,keys[1]||idKey);}else if(e.key==='Enter')e.preventDefault();return;}
+  if(!c.dataset.editField||!['Enter','ArrowDown','ArrowUp'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;e.preventDefault();let t=c.parentNode;const up=e.key==='ArrowUp'||e.key==='Enter'&&e.shiftKey;do t=up?t.previousElementSibling:t.nextElementSibling;while(t&&(t.hidden||!t.querySelector('[data-edit-field="'+CSS.escape(c.dataset.editField)+'"]')));if(t)go(t.querySelector('[data-edit-row]').dataset.editRow,c.dataset.editField);});
+ table.addEventListener('paste',e=>{const c=e.target.closest('[data-new],[data-edit-field]');if(!c)return;e.preventDefault();const text=e.clipboardData.getData('text'),fresh=c.dataset.new!==undefined;let cells=readCells(text);if(!cells.length)return;if(cells.length===1&&cells[0].length===1){document.execCommand('insertText',false,cells[0][0].trim());return;}
+  let cols=fresh?keys:keys.slice(keys.indexOf(c.dataset.editField));if(fresh){const named=cells[0].map(h=>keys.find(k=>label(k).toLowerCase()===label(h).trim().toLowerCase()));if(named.filter(Boolean).length>=Math.min(2,cells[0].length)){cols=named;cells=cells.slice(1);}}
+  const order=[...table.tBodies[0].rows].filter(t=>!t.hidden).map(t=>rows[trs.indexOf(t)]),start=fresh?order.length:order.indexOf(rows[c.dataset.editRow]);let n=0,added=0,skipped=0;keepStep(sheet);
+  cells.forEach((line,i)=>{let r=order[start+i];if(!r){if(fixed){skipped++;return;}const got=Object.fromEntries(line.map((v,j)=>[cols[j],v.trim()]).filter(x=>x[0]));if(/_ID$/.test(idKey)&&sheet!=='Route_Segments'&&got[idKey]&&rows.some(q=>val(q,idKey)===got[idKey])){skipped++;return;}rows.push({...blank(),...got});added++;return;}line.forEach((v,j)=>{if(!cols[j])return;if(lockedCell(sheet,r,cols[j])){skipped++;return;}r[cols[j]]=v.trim();n++;});});
+  done([n?plural(n,'cell')+' pasted':'',added?plural(added,'row')+' added':'',skipped?skipped+' not used (from the layout, or already in the list)':''].filter(Boolean).join(', ')+'.',!!skipped);});
+ if(toolState.sort&&keys.includes(toolState.sort.k))sort(toolState.sort.k,toolState.sort.dir);else toolState.sort=null;filter();
 }
 function renderModule(page) {
     const map = {
@@ -234,11 +277,14 @@ function renderModule(page) {
     };
     const sheet = map[page];
     const rows = sampleData[sheet] || [];
-    const always=ALWAYS_SHOWN[sheet]||[],keys = [...new Set([...rows.flatMap(r=>Object.keys(r)),...always])];if(always.length)keys.sort((a,b)=>columnRank(a,always,keys)-columnRank(b,always,keys));
-    const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k.replace(/_/g,' '))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+keys.map(k=>{const v=r[k];const empty=v===undefined||v===null||String(v).trim()==='',blank=empty&&(k in r||NEEDED.includes(k)&&always.includes(k));return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+i+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="'+(blank?'Missing value. ':'')+'Click to edit">'+(empty?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No records yet. Import a workbook, or load sample data from Issues, Cables tab.</div>';
+    const always=ALWAYS_SHOWN[sheet]||[],own=ownColumns[sheet]||[];let keys = [...new Set([...rows.flatMap(r=>Object.keys(r)),...always])];if(!keys.length)keys=[...(START_KEYS[sheet]||[])];if(always.length)keys.sort((a,b)=>columnRank(a,always,keys)-columnRank(b,always,keys));
+    // The columns that come from the layout go to the right, after your own columns.
+    const grey=k=>rows.length>0&&rows.every(r=>lockedCell(sheet,r,k)),first=sheet==='Tray_Master'?1:0;keys=[...keys.slice(0,first),...keys.slice(first).filter(k=>!own.includes(k)&&!grey(k)),...own.filter(k=>keys.includes(k)||!rows.length),...keys.slice(first).filter(k=>!own.includes(k)&&grey(k))];
+    const kind=k=>own.includes(k)?'own':grey(k)?'calc':'entry',groups=[];keys.forEach(k=>{const g=groups[groups.length-1];if(g?.[0]===kind(k))g[1]++;else groups.push([kind(k),1]);});
+    const table = keys.length ? '<div class="table-wrap gridt"><table><thead><tr class="groups"><th class="num"></th>'+groups.map(([g,n])=>'<th class="g-'+g+'" colspan="'+n+'"><span>'+({own:n>1?'Your columns':'Your column',calc:'From the layout',entry:'Your entries'})[g]+'</span></th>').join('')+'</tr><tr class="heads"><th class="num" title="Choose all rows shown"><input type="checkbox" class="pickall" aria-label="Choose all rows shown">#</th>'+keys.map(k=>'<th data-col="'+escapeHtml(k)+'" tabindex="0" class="'+({own:'h-own',calc:'h-calc',entry:''})[kind(k)]+'" title="Click to sort. The arrow opens the filter"><div><span>'+escapeHtml(k.replace(/_/g,' '))+'</span><button class="colbtn" type="button" tabindex="-1" aria-label="Sort or filter '+escapeHtml(k.replace(/_/g,' '))+'">▾</button></div></th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr><td class="num"'+(fromLayout(sheet,r)?' title="This row comes from the layout. Change it on the layout pages."':'')+'><input type="checkbox" class="rowpick" aria-label="Choose '+escapeHtml(r[keys[0]]||'row '+(i+1))+'"'+(fromLayout(sheet,r)?' disabled':'')+'><span>'+(i+1)+'</span></td>'+keys.map(k=>{const v=r[k];const empty=v===undefined||v===null||String(v).trim()==='',lock=lockedCell(sheet,r,k),blank=!lock&&empty&&!own.includes(k)&&(k in r||NEEDED.includes(k)&&always.includes(k));return lock?'<td class="calc" title="From the layout">'+(empty?'':escapeHtml(String(v)))+'</td>':'<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+i+'" data-edit-field="'+escapeHtml(k)+'" class="'+(own.includes(k)?'own':'entry')+(blank?' flagged-cell':'')+'"'+(blank?' title="Missing value"':'')+'>'+(empty?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody>'+(fixedRows(sheet)?'':'<tfoot><tr><td class="num">+</td><td colspan="'+keys.length+'" contenteditable="true" spellcheck="false" data-new data-hint="Type here, or paste rows copied from Excel"></td></tr></tfoot>')+'</table></div>' : '<div class="empty-state">No records yet. Import a workbook, or load sample data from Issues, Cables tab.</div>';
     const descriptions = {
       'Project Setup':'Settings used by the cable checks. The layout values come from the layout pages',
-      'Equipment Master':'Panels come from the layout. Click a cell to edit it',
+      'Equipment Master':'Panels come from the layout and are grey. Add other equipment below them',
       'Equipment Rows':'Rows of equipment, from an imported workbook',
       'Electrical Configuration':'The distribution system. Missing values are highlighted',
       'Drawing & Layout Inputs':'Panels of the layout and drawing files kept for reference',
@@ -253,8 +299,8 @@ function renderModule(page) {
       'Engineering Rules':'Review these rules for your project before you rely on them'
     };
     currentPage=page;
-    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(PAGE_NAMES[page]||page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button><button class="btn" id="moduleImport">Import Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate draft cables</button><button class="btn" id="generateInstrumentCables">Generate instrument cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose trays</button><button class="btn" id="downloadAllocationReport">Download CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported files</button><button class="btn primary" id="loadPublishedLayout">Load published layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open JSON</a><button class="btn" id="addDrawingReference">Add drawing file</button>' : '')+'</div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:12px"><div class="section-title">Published drawing</div><div id="drawingAvailabilityStatus" class="muted">Checking the published files</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"></div></div>' : '')+(rows.length?'<div class="tools" id="cableTools"></div>':'')+'<div class="card"'+(rows.length?' style="padding:0;overflow:hidden"':'')+'>'+table+'</div>';
-    if(rows.length)cableTools(sheet,keys);
+    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(PAGE_NAMES[page]||page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button><button class="btn" id="moduleImport">Import Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate draft cables</button><button class="btn" id="generateInstrumentCables">Generate instrument cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose trays</button><button class="btn" id="downloadAllocationReport">Download CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported files</button><button class="btn primary" id="loadPublishedLayout">Load published layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open JSON</a><button class="btn" id="addDrawingReference">Add drawing file</button>' : '')+'</div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:12px"><div class="section-title">Published drawing</div><div id="drawingAvailabilityStatus" class="muted">Checking the published files</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"></div></div>' : '')+'<div class="card"'+(keys.length?' style="padding:0;overflow:hidden"><div class="tools gridtools" id="cableTools" style="padding:9px 10px"></div':'')+'>'+table+'</div>';
+    if(keys.length)cableTools(sheet,keys);
     document.getElementById('moduleImport').addEventListener('click',()=>document.getElementById('excelFile').click());
     document.getElementById('moduleDownload').addEventListener('click',downloadWorkbook);
     if(page==='Drawing & Layout Inputs'||page==='Substation Layout') refreshDrawingAvailability();
@@ -565,6 +611,8 @@ function renderModule(page) {
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
 <script>
 function escapeHtml(value) { return String(value).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+/* Names of the columns that the user added, for each table. */
+let ownColumns={};
 const sampleData = {
  Equipment_Master: [
   {Equipment_ID:"SW-33KV-01",Tag:"SW-33KV",Type:"33 kV Switchboard",Area:"Main Substation",Row:"Row 1"},
@@ -950,6 +998,7 @@ function loadSampleData(){
  runValidation();
 }
 function clearAllData(){
+ ownColumns={};
  Object.keys(sampleData).forEach(key=>sampleData[key]=[]);
  loadSampleData();
 }
@@ -981,15 +1030,16 @@ function ecrWorkspaceKey(payload){
 }
 function saveActiveEcrWorkspace(){
  if(!activeEcrStorageKey)return;
- try{localStorage.setItem(activeEcrStorageKey,JSON.stringify({version:1,savedAt:new Date().toISOString(),sampleData:JSON.parse(JSON.stringify(sampleData))}));}
+ try{localStorage.setItem(activeEcrStorageKey,JSON.stringify({version:1,savedAt:new Date().toISOString(),sampleData:JSON.parse(JSON.stringify(sampleData)),ownColumns}));}
  catch(err){console.warn('Could not save this ECR workspace locally',err);}
 }
 function restoreEcrWorkspace(payload){
- const key=ecrWorkspaceKey(payload);activeEcrStorageKey=key;
+ const key=ecrWorkspaceKey(payload);activeEcrStorageKey=key;ownColumns={};
  try{
   const raw=localStorage.getItem(key);if(!raw)return false;
   const saved=JSON.parse(raw);if(saved?.version!==1||!saved.sampleData||typeof saved.sampleData!=='object')return false;
   Object.keys(sampleData).forEach(k=>delete sampleData[k]);
+  ownColumns=saved.ownColumns&&typeof saved.ownColumns==='object'?saved.ownColumns:{};
   Object.entries(saved.sampleData).forEach(([k,v])=>sampleData[k]=Array.isArray(v)?v:[]);
   return true;
  }catch(err){console.warn('Could not restore this ECR workspace',err);return false;}
