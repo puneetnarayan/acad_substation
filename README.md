@@ -23,6 +23,10 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - **Export A3 Landscape PDF** downloads a vector PDF directly; it does not require a print dialog. The page uses A3 landscape dimensions (420 × 297 mm) and includes the room plan, panel labels, dimensions, AHU reservation, openings, bus ducts and a compact panel schedule.
 - The preview and PDF use the current layout model and refresh when layout inputs change. The PDF is vector-based (not a screenshot), so its linework stays sharp when magnified. It remains a review output, not a substitute for checking the generated DXF/DWG in AutoCAD.
 
+## In-app help
+- The **Help** tab lists every feature by category. Clicking one shows its steps and a sample screen.
+- When a feature is added or changed, update its entry in `help.js` and its steps in `scripts/help-screens.js`, then run `node scripts/help-screens.js` (Playwright with Chromium) to retake the screens in `help/`. Give one or more ids to retake only those. The script stops if an entry has no steps.
+
 ## 3D view, colours and height checks
 - The **3D view** tab shows the active ECR from the same data as the plan: Floor 1, Floor 3 or the whole building.
 - Navigation follows online maps: drag to move, scroll to zoom at the cursor, right-drag or Ctrl + drag to rotate and tilt. On touch, one finger moves and two fingers zoom and rotate.
@@ -31,8 +35,8 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
 - **Floor** in the panel schedule (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
 - **Row** in the panel schedule is blank for automatic placement. A typed row keeps the panel there, and the automatic panels leave room for it. **Order** decides the position within the row.
-- **Transformers** tab: quantity, dimensions, side of the building and the panel each bus duct goes to. Wall openings are calculated from the bus ducts and appear in the plan, 3D, PDF and DXF. Layouts without transformers start with one per PMCC / PCC panel and 6.6 kV incomer, using placeholder sizes.
-- On the plan, click a panel to move it to another cutout, floor or ECR (including a new one), or drag it. Panels only drop onto cutouts. Drag a transformer to place it around the building.
+- **Transformers** tab: quantity, dimensions, side of the building and the panel each bus duct goes to, plus the number of bus ducts for each panel lineup. Each transformer has one bus duct. Wall openings are calculated from the bus ducts and appear in the plan, 3D, PDF and DXF. Layouts without transformers start with one per PMCC / PCC panel and 6.6 kV incomer, using placeholder sizes.
+- On the plan, click a panel to move it to another cutout, floor or ECR (including a new one), or drag it. Panels only drop onto cutouts. Drag a transformer to place it around the building, or drag the panel end of its bus duct to another panel.
 - The AutoLISP file draws panels at the `X_mm` / `Y_mm` positions in the panels CSV, on both floors. Doors, bus ducts, openings, AHU and transformers are in the DXF only.
 - Colours, category heights, building heights and the front direction of each row are set in the 3D view tab and saved with the project JSON and Excel template.
 - The checks cover panels, bus ducts, openings and AHU against the ceiling, and bus ducts against panels and each other. Panel heights include the base frame and top bus chamber.
