@@ -25,6 +25,10 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 
 ## 3D view, colours and height checks
 - The **3D view** tab shows the active ECR from the same data as the plan: Floor 1, Floor 3 or the whole building.
+- Navigation follows online maps: drag to move, scroll to zoom at the cursor, right-drag or Ctrl + drag to rotate and tilt. On touch, one finger moves and two fingers zoom and rotate.
+- Panel, gap, aisle and room dimensions appear as you zoom in. Click a panel or a measurement to edit it, then **Save**.
+- In the input tabs, **Edit** starts an editing session (clicking a field also does). **Cancel** restores the values from its start. GitHub auto-publishing waits for **Save**.
+- **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
 - **Floor** in the panel schedule (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
 - Colours, category heights, building heights and the front direction of each row are set in the 3D view tab and saved with the project JSON and Excel template.
 - The checks cover panels, bus ducts, openings and AHU against the ceiling, and bus ducts against panels and each other. Panel heights include the base frame and top bus chamber.

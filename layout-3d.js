@@ -39,27 +39,25 @@
 
  const LIB="https://cdn.jsdelivr.net/npm/three@0.147.0/";let libs=null;
  const script=u=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(new Error("Could not load "+u))};document.head.appendChild(e)});
- const loadLibs=()=>libs||=(root.THREE?.OrbitControls?Promise.resolve():script(LIB+"build/three.min.js").then(()=>script(LIB+"examples/js/controls/OrbitControls.js"))).catch(e=>{libs=null;throw e});
+ const loadLibs=()=>libs||=(root.THREE?.MapControls?Promise.resolve():script(LIB+"build/three.min.js").then(()=>script(LIB+"examples/js/controls/OrbitControls.js"))).catch(e=>{libs=null;throw e});
 
- /* box: positioned element for the canvas; info, note: text elements inside it. getModel() returns
-    the checkHeights model plus {colors:Map, geom, bad:Set of ids, show:{walls,cellar,bus,labels,all,floor}}.
+ /* box: positioned element for the view; note: message element inside it; onEdit(kind,id,field) is called when
+    a panel, duct, opening or measurement is clicked. getModel() returns
+    the checkHeights model plus {colors:Map, geom, bad:Set of ids, show:{walls,cellar,bus,labels,dims,all,floor}}.
     show.floor (1 or 3) is the floor drawn at level 0; show.all draws the whole building instead. */
- function create(box,info,note,getModel){
-  let sc,cam,ctl,ren,world,pick=[],walls=[],sel=null,raf=0,M=null,dirty=true,busy=false,started=false,T;
+ function create(box,note,getModel,onEdit){
+  const wrap=document.createElement("div"),tags=document.createElement("div");wrap.className="wrap3d";tags.className="tags3d";wrap.append(tags);box.prepend(wrap);
+  let items=[],pool=new Map(),selKey="",hover=null,sc,cam,ctl,ren,world,pick=[],walls=[],sel=null,raf=0,M=null,dirty=true,busy=false,started=false,T;
   const mat=(c,o=1)=>new T.MeshLambertMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o===1});
   // Plan x,y (origin south-west) and elevation z in metres; three.js has y up and north = -z.
   const cube=(x,y,z,w,d,h,m,par=world)=>{const b=new T.Mesh(new T.BoxGeometry(Math.max(w,.001),Math.max(h,.001),Math.max(d,.001)),m);b.position.set(x+w/2,z+h/2,-(y+d/2));par.add(b);return b};
   const lines=(pts,c,o=1)=>{if(!pts.length)return;const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pts,3));world.add(new T.LineSegments(g,new T.LineBasicMaterial({color:c,transparent:o<1,opacity:o})))};
   const boxEdges=(x,y,w,d,z0,z1)=>{const X=x+w,a=-y,b=-(y+d);return [x,z1,a,X,z1,a,X,z1,a,X,z1,b,X,z1,b,x,z1,b,x,z1,b,x,z1,a,x,z0,a,x,z1,a,X,z0,a,X,z1,a,x,z0,b,x,z1,b,X,z0,b,X,z1,b]};
-  function label(t,x,y,z,bg="#14202b"){
-   if(!M.show.labels)return;
-   const c=document.createElement("canvas"),k=c.getContext("2d"),f="600 34px 'Segoe UI',Arial,sans-serif";k.font=f;c.width=k.measureText(t).width+28;c.height=52;k.font=f;k.fillStyle=bg;k.fillRect(0,0,c.width,52);k.fillStyle="#fff";k.textBaseline="middle";k.fillText(t,14,28);
-   const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,sizeAttenuation:false})),u=.0175;s.scale.set(u*c.width/52,u,1);s.center.set(.5,0);s.position.set(x,z,-y);s.renderOrder=9;s.userData.label=1;world.add(s);
-  }
+  function label(t,x,y,z,bg=""){if(M.show.labels)items.push({key:"n"+t+x+y+z,text:t,pos:new T.Vector3(x,z,-y),cls:"name",bg,pri:1})}
   function build(){
    M=getModel();const {s,placements,openings,buses,colors,geom,bad,show}=M,m=v=>(+v||0)/1000;
    if(world){sc.remove(world);world.traverse(n=>{n.geometry?.dispose();n.material?.map?.dispose();n.material?.dispose()})}
-   world=new T.Group();sc.add(world);pick=[];walls=[];sel=null;info.hidden=true;
+   world=new T.Group();sc.add(world);pick=[];walls=[];sel=hover=null;items=[];
    const L=m(s.roomX),W=m(s.roomY),H=m(s.roomClear),C=m(s.cellarClear),t=Math.max(.02,m(s.slabThickness)),wt=Math.max(.02,m(s.wallThickness)),cw=m(geom.cutW);
    const base=show.all?1:show.floor,g3=s.floorLevels!=="G + 1",f2=H+t,f3=f2+C+t,rf=g3?f3+H+t:H+t;
    const cuts=geom.cutouts.map(m).filter(y=>y<W&&cw>0);
@@ -67,14 +65,15 @@
    const slab=(z,mt,open)=>{if(!open)return cube(0,0,z-t,L,W,t,mt);let y=0;cuts.forEach(c=>{if(c>y)cube(0,y,z-t,L,c-y,t,mt);y=Math.max(y,Math.min(W,c+cw))});if(y<W)cube(0,y,z-t,L,W-y,t,mt)};
    const wall=(side,z,h,ops,mt)=>{const g=new T.Group();g.userData.side=side;world.add(g);walls.push(g);const len=side==="N"||side==="S"?L:W;
     const seg=(a,b,z0,z1,mm=mt)=>{if(b-a<.005||z1-z0<.005)return;if(side==="S")cube(a,-wt,z+z0,b-a,wt,z1-z0,mm,g);if(side==="N")cube(a,W,z+z0,b-a,wt,z1-z0,mm,g);if(side==="W")cube(-wt,a,z+z0,wt,b-a,z1-z0,mm,g);if(side==="E")cube(L,a,z+z0,wt,b-a,z1-z0,mm,g)};
-    let p=0;ops.map(o=>({a:Math.max(0,m(o.position)),b:Math.min(len,m(o.position)+m(o.width)),z0:Math.min(h,isWindow(o)?m(s.sillHeight):0),h:m(o.height),o})).sort((a,b)=>a.a-b.a).forEach(q=>{const a=Math.max(p,q.a);if(q.b<=a)return;const z1=Math.min(h,q.z0+q.h);seg(p,a,0,h);seg(a,q.b,0,q.z0);seg(a,q.b,z1,h);seg(a,q.b,q.z0,z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));p=q.b});seg(p,len,0,h)};
+    let p=0;ops.map(o=>({a:Math.max(0,m(o.position)),b:Math.min(len,m(o.position)+m(o.width)),z0:Math.min(h,isWindow(o)?m(s.sillHeight):0),h:m(o.height),o})).sort((a,b)=>a.a-b.a).forEach(q=>{const a=Math.max(p,q.a);if(q.b<=a)return;const z1=Math.min(h,q.z0+q.h);seg(p,a,0,h);seg(a,q.b,0,q.z0);seg(a,q.b,z1,h);const n0=g.children.length;seg(a,q.b,q.z0,z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)});p=q.b});seg(p,len,0,h)};
    const conc=mat("#c9cdd0"),side={S:"South",N:"North",E:"East",W:"West"};
    slab(0,conc,true);
    if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,mat("#9aa1a6"));if(show.walls)for(const k in side)wall(k,-t-C,C,[],mat("#d9d3c7"));label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
    if(show.walls){const wm=mat("#f3f1ec");for(const k in side)wall(k,0,H,base===1?openings.filter(o=>o.wall===side[k]):[],wm)}
    const edge=[],badEdge=[],door=[],runs=[];
    placements.filter(p=>show.all?p.floor===1||g3:p.floor===base).forEach(p=>{const z0=p.floor===base?0:f3,x=m(p.x),y=m(p.y),w=m(p.w),d=m(p.d),z=m(p.h),b=cube(x+.006,y,z0,w-.012,d,z,mat(colors.get(p.type)||"#8fa3b0"));
-    b.userData.text=p.id+" · "+p.type+" · floor "+p.floor+", row "+p.row+" · "+fmt(p.w)+" W × "+fmt(p.d)+" D × "+fmt(p.h)+" H mm · at X "+fmt(p.x)+", Y "+fmt(p.y);pick.push(b);
+    b.userData.edit=["panel",p.id];pick.push(b);
+    p.box={x,y,w,d,z0,z1:z0+z,f:p.frontDir==="+y"?y+d:y};
     (bad.has(p.id)?badEdge:edge).push(...boxEdges(x,y,w,d,z0,z0+z));
     const n=Math.max(1,Math.round(w/.8)),f=p.frontDir==="+y"?-(y+d)-.012:-y+.012;
     for(let i=0;i<n;i++){const l=x+w*i/n+.05,r=x+w*(i+1)/n-.05;[[z0+.1,z0+z*.62],[z0+z*.66,z0+z-.08]].forEach(([u,v])=>door.push(l,u,f,r,u,f,r,u,f,r,v,f,r,v,f,l,v,f,l,v,f,l,u,f))}
@@ -82,20 +81,82 @@
    lines(edge,"#101820",.7);lines(door,"#101820",.35);
    // Raise the label of a short run that follows another short run, so that they do not cover each other.
    let lift=0;runs.forEach((r,i)=>{const q=runs[i-1];lift=q&&q.r===r.r&&q.f===r.f&&Math.abs((r.x0+r.x1)-(q.x0+q.x1))/2<L*.12?lift+1.3:0;label(r.t+(r.n>1?" × "+r.n:""),(r.x0+r.x1)/2,r.y,r.z+.5+lift)});
-   if(show.bus&&base===1)buses.forEach(b=>{const q=busBox(b),h=m(q.z1-q.z0);if(h<=0||!q.w||!q.d)return;const c=cube(m(q.x),m(q.y),m(q.z0),m(q.w),m(q.d),h,mat("#5b4632"));c.userData.text=(b.id||"Bus duct")+" · "+(b.type||"")+" · "+fmt(q.w)+" × "+fmt(q.d)+" mm · elevation "+fmt(q.z0)+" to "+fmt(q.z1)+" mm";pick.push(c);if(bad.has(b.id))badEdge.push(...boxEdges(m(q.x),m(q.y),m(q.w),m(q.d),m(q.z0),m(q.z1)));label(b.id||"Bus duct",m(b.x),m(b.y),m(q.z1)+.8,"#5b4632")});
+   if(show.bus&&base===1)buses.forEach(b=>{const q=busBox(b),h=m(q.z1-q.z0);if(h<=0||!q.w||!q.d)return;const c=cube(m(q.x),m(q.y),m(q.z0),m(q.w),m(q.d),h,mat("#5b4632"));c.userData.edit=["bus",b.id];pick.push(c);if(bad.has(b.id))badEdge.push(...boxEdges(m(q.x),m(q.y),m(q.w),m(q.d),m(q.z0),m(q.z1)));label(b.id||"Bus duct",m(b.x),m(b.y),m(q.z1)+.8,"#5b4632")});
    M.dim.top=show.all?rf:H;
    const ab=ahuBox(s),cellarZ=show.cellar?-t-C:null,ahuZ=(show.all?{"Floor 1":0,"Ground":cellarZ,"Roof":rf,"Floor 2":g3?f2:null,"Floor 3":g3?f3:null}:base===3?{"Floor 3":0,"Floor 2":cellarZ}:{"Floor 1":0,"Ground":cellarZ})[s.ahuLevel];
    if(show.all){const gl=mat("#aeb9c2",.38),lv=g3?[f2,f3,rf]:[rf];
     if(g3){slab(f2,gl,false);slab(f3,gl,true);label("Floor 2: cable cellar, "+fmt(s.cellarClear)+" mm clear",0,0,f2+C/2,"#41505c");label("Floor 3",0,0,f3+H/2,"#41505c")}
     slab(rf,gl,false);label("Roof",0,0,rf+.3,"#41505c");lv.forEach(z=>lines(boxEdges(0,0,L,W,0,z),"#41505c"))}
-   if(ab&&ahuZ!=null){const h=m(s.ahuHeight),c=cube(m(ab.x),m(ab.y),ahuZ,m(ab.w),m(ab.d),h,mat("#8f80bd"));c.userData.text="AHU · "+s.ahuLevel+" · "+fmt(ab.w)+" × "+fmt(ab.d)+" × "+fmt(s.ahuHeight)+" H mm";pick.push(c);if(bad.has("AHU"))badEdge.push(...boxEdges(m(ab.x),m(ab.y),m(ab.w),m(ab.d),ahuZ,ahuZ+h));label("AHU",m(ab.x+ab.w/2),m(ab.y+ab.d/2),ahuZ+h+.4,"#5d4f8d")}
+   if(ab&&ahuZ!=null){const h=m(s.ahuHeight),c=cube(m(ab.x),m(ab.y),ahuZ,m(ab.w),m(ab.d),h,mat("#8f80bd"));c.userData.edit=["room","room","ahuHeight"];pick.push(c);if(bad.has("AHU"))badEdge.push(...boxEdges(m(ab.x),m(ab.y),m(ab.w),m(ab.d),ahuZ,ahuZ+h));label("AHU",m(ab.x+ab.w/2),m(ab.y+ab.d/2),ahuZ+h+.4,"#5d4f8d")}
    if(badEdge.length){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(badEdge,3));const l=new T.LineSegments(g,new T.LineBasicMaterial({color:"#e00000",depthTest:false}));l.renderOrder=8;world.add(l)}
-   draw();
+   if(show.dims)dimensions(m,base,g3);
+   items.sort((a,b)=>a.pri-b.pri);mark();draw();
+  }
+  // Measurements: each shows only while its edge is a readable size on screen, so detail appears as you zoom in.
+  function dimensions(m,base,g3){
+   const {s,placements}=M,{L,W,H,C,t}=M.dim,seen=placements.filter(p=>p.box),n=v=>String(Math.round(v)),ln=[];
+   const tag=(key,text,x,y,z,a,b,min,edit,pri,o={})=>items.push({key,text,pos:new T.Vector3(x,z,-y),seg:[new T.Vector3(a[0],a[2],-a[1]),new T.Vector3(b[0],b[2],-b[1])],min,edit,pri,cls:"dim",occ:true,...o});
+   const rule=(x1,y1,z1,x2,y2,z2)=>{const h=Math.abs(x2-x1)>Math.abs(y2-y1)?[0,.3]:[.3,0];ln.push(x1,z1,-y1,x2,z2,-y2,x1-h[0],z1,-(y1-h[1]),x1+h[0],z1,-(y1+h[1]),x2-h[0],z2,-(y2-h[1]),x2+h[0],z2,-(y2+h[1]))};
+   const room=(key,text,x1,y1,x2,y2)=>{rule(x1,y1,0,x2,y2,0);tag(key,text,(x1+x2)/2,(y1+y2)/2,0,[x1,y1,0],[x2,y2,0],60,["room","room",key],0,{occ:false})};
+   room("roomX","Room "+n(s.roomX),0,-1.8,L,-1.8);room("roomY","Room "+n(s.roomY),-1.8,0,-1.8,W);
+   tag("roomClear","Clear height "+n(s.roomClear),0,0,H*.7,[0,0,0],[0,0,H],45,["room","room","roomClear"],1,{occ:false});
+   if(M.show.cellar)tag("cellarClear","Cellar "+n(s.cellarClear),0,0,-t-C/2,[0,0,-t-C],[0,0,-t],45,["room","room","cellarClear"],1,{occ:false});
+   const groups=[];
+   seen.forEach((p,i)=>{const b=p.box,top=b.z1,e=f=>["panel",p.id,f],X=b.x+b.w,mid=b.x+b.w/2,wa=[b.x,b.f,top],wb=[X,b.f,top];
+    let q=groups[groups.length-1];if(!q||q.p.type!==p.type||q.p.w!==p.w||q.p.row!==p.row||q.p.floor!==p.floor)groups.push(q={p,n:0,x0:b.x,x1:X});
+    q.n++;q.x0=Math.min(q.x0,b.x);q.x1=Math.max(q.x1,X);
+    const lead=q.n===1;
+    tag("w"+p.id,"W "+n(p.w),mid,b.f,top,wa,wb,52,e("width"),3);
+    tag("d"+p.id,"D "+n(p.d),b.x,b.y+b.d/2,top,[b.x,b.y,top],[b.x,b.y+b.d,top],lead?42:80,e("depth"),4);
+    tag("h"+p.id,"H "+n(p.h),b.x+Math.min(b.w*.25,.35),b.f,b.z0+(top-b.z0)*.5,[b.x,b.f,b.z0],[b.x,b.f,top],lead?48:110,e("height"),4);
+    if(p.gapFrom){const o=seen.find(k=>k.id===p.gapFrom&&k.floor===p.floor&&k.row===p.row);if(o){const l=o.box.x<b.x?o.box:b,r=l===b?o.box:b,x1=l.x+l.w,x2=r.x,z=Math.min(top,o.box.z1),big=x2-x1>=.2;
+     if(big)rule(x1,b.f,z,x2,b.f,z);
+     tag("g"+p.gapFrom,"Gap "+n(p.categoryGap),(x1+x2)/2,b.f,z-(big?0:.45),big?[x1,b.f,z]:wa,big?[x2,b.f,z]:wb,big?11:120,["panel",p.gapFrom,"gap"],2,{cls:"dim gap"})}}
+   });
+   groups.forEach(q=>{if(q.n<2)return;const b=q.p.box;tag("r"+q.p.id,q.n+" × W "+n(q.p.w),(q.x0+q.x1)/2,b.f,b.z1,[q.x0,b.f,b.z1],[q.x1,b.f,b.z1],80,["panel",q.p.id,"width","all"],3,{occ:false,unless:[new T.Vector3(b.x,b.z1,-b.f),new T.Vector3(b.x+b.w,b.z1,-b.f),52]})});
+   // Clear distances between walls and rows, along the west end.
+   const rows=[...new Set(seen.map(p=>p.floor))].flatMap(fl=>{const list=seen.filter(p=>p.floor===fl),z=fl===base?0:H+t+C+t,r=[...new Set(list.map(p=>p.row))].map(k=>{const g=list.filter(p=>p.row===k);return [Math.min(...g.map(p=>p.box.y)),Math.max(...g.map(p=>p.box.y+p.box.d))]}).sort((a,b)=>a[0]-b[0]);let y=0;return [...r,[W,W]].map(([a,b],i)=>{const o=[fl,i,y,a,z,i===0||i===r.length?"Wall to row ":"Aisle "];y=b;return o})});
+   rows.forEach(([fl,i,a,b,z,name])=>{if(b-a<.05)return;const x=Math.min(1,L/20);rule(x,a,z,x,b,z);tag("a"+fl+"-"+i,name+n((b-a)*1000),x,(a+b)/2,z,[x,a,z],[x,b,z],34,["room","room","roomY"],2)});
+   if(M.show.bus&&(base===1))M.buses.forEach(b=>{const q=busBox(b);if(q.z1<=q.z0)return;const x=m(b.x),y=m(q.y);tag("b"+b.id,"Bottom "+n(q.z0),x,y,m(q.z0),[m(q.x),y,m(q.z0)],[m(q.x+q.w),y,m(q.z0)],45,["bus",b.id,"bottom"],3)});
+   lines(ln,"#14202b",.8);
+  }
+  // Text tags are HTML so that they stay sharp and can be clicked. Higher-priority tags win where they would overlap.
+  function placeTags(w,h){
+   const used=[],keep=new Set(),v=new T.Vector3(),px=p=>{v.copy(p).project(cam);return v.z>1||v.z<-1?null:[(v.x+1)*w/2,(1-v.y)*h/2]},len=(a,b)=>{const p=px(a),q=px(b);return p&&q?Math.hypot(p[0]-q[0],p[1]-q[1]):0};
+   const near=new T.Raycaster(),low=cam.position.y<8,solid=pick.filter(o=>o.parent===world);let n=0;
+   for(const it of items){
+    if(n>110)break;
+    if(it.seg&&len(...it.seg)<it.min||it.unless&&len(it.unless[0],it.unless[1])>=it.unless[2])continue;
+    const p=px(it.pos);if(!p||p[0]<4||p[0]>w-4||p[1]<10||p[1]>h-4)continue;
+    const tw=(it.tw||=it.text.length*6.7+12)/2,b=[p[0]-tw,p[1]-(it.cls==="name"?22:10),p[0]+tw,p[1]+(it.cls==="name"?0:10)];
+    if(used.some(u=>b[0]<u[2]+2&&b[2]>u[0]-2&&b[1]<u[3]+2&&b[3]>u[1]-2))continue;
+    if(it.occ||low&&it.cls==="name"){const d=it.pos.clone().sub(cam.position),r=d.length();near.set(cam.position,d.normalize());near.far=r-.12;if(near.intersectObjects(solid,false).length)continue}
+    used.push(b);keep.add(it.key);n++;
+    let el=pool.get(it.key);if(!el){el=document.createElement(it.edit?"button":"span");if(it.edit)el.type="button";pool.set(it.key,el);tags.append(el)}
+    if(el._it!==it){el._it=it;el.className="tag3d "+it.cls;el.textContent=it.text;el.style.background=it.bg||"";if(it.edit)el.title="Click to edit (mm)"}
+    el.style.transform="translate("+Math.round(b[0])+"px,"+Math.round(b[1])+"px)";el.style.width=Math.round(tw*2)+"px";
+   }
+   pool.forEach((el,k)=>{if(!keep.has(k)){el.remove();pool.delete(k)}});
+  }
+  const mark=()=>pick.forEach(o=>{const on=selKey&&o.userData.edit.slice(0,2).join("|")===selKey;o.material.emissive.set(on?"#4a4a4a":o===hover?"#262626":0)});
+  function edit(e){selKey=e?e.slice(0,2).join("|"):"";mark();draw();onEdit(...(e||[]))}
+  // Zoom about a screen point, as in online maps: whatever is under the cursor stays under it.
+  function zoomAt(f,cx,cy){
+   if(!ren)return;const b=wrap.getBoundingClientRect(),r=new T.Raycaster();r.setFromCamera(new T.Vector2(cx==null?0:(cx-b.left)/b.width*2-1,cy==null?0:1-(cy-b.top)/b.height*2),cam);
+   const dist=cam.position.distanceTo(ctl.target),hit=r.intersectObjects(pick,false)[0]?.point,g=new T.Vector3(),p=hit||(r.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),g)&&g.distanceTo(cam.position)<dist*4?g:r.ray.at(dist,g));
+   if(f<1&&cam.position.distanceTo(p)*f<1.2||f>1&&dist*f>ctl.maxDistance)return;
+   cam.position.sub(p).multiplyScalar(f).add(p);ctl.target.sub(p).multiplyScalar(f).add(p);
+   // Keep a usable pivot when moving in close.
+   const d=cam.position.distanceTo(ctl.target);if(d<ctl.minDistance)ctl.target.sub(cam.position).setLength(ctl.minDistance).add(cam.position);
+   ctl.update();draw();
+  }
+  function turn(az,tilt){
+   if(!ren)return;const o=cam.position.clone().sub(ctl.target),q=new T.Spherical().setFromVector3(o);q.theta+=az;q.phi=Math.max(.01,Math.min(ctl.maxPolarAngle,q.phi+tilt));cam.position.setFromSpherical(q).add(ctl.target);ctl.update();draw();
   }
   const draw=()=>{if(raf||!ren)return;raf=requestAnimationFrame(()=>{raf=0;const w=box.clientWidth,h=box.clientHeight;if(!w||!h||!M)return;
    if(ren.domElement.clientWidth!==w||ren.domElement.clientHeight!==h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
    const c=cam.position,{L,W}=M.dim;walls.forEach(g=>{const s=g.userData.side;g.visible=!(s==="S"&&c.z>0||s==="N"&&c.z<-W||s==="W"&&c.x<0||s==="E"&&c.x>L)});
-   world.children.forEach(o=>{if(o.userData.label)o.material.depthTest=c.y<8});ren.render(sc,cam)})};
+   ren.render(sc,cam);placeTags(w,h)})};
   function view(name){
    if(!M||!ren)return;const {L,W,H,C,t,top}=M.dim,low=M.show.cellar?-t-C:0;
    cam.aspect=box.clientWidth/Math.max(1,box.clientHeight);cam.updateProjectionMatrix();
@@ -113,12 +174,16 @@
    ctl.maxDistance=Math.max(250,b*3);look(mid.clone().addScaledVector(dir,b).toArray(),mid.toArray());
   }
   function start(){
-   T=root.THREE;ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));box.prepend(ren.domElement);ren.domElement.style.cssText="display:block;touch-action:none";
-   sc=new T.Scene();sc.background=new T.Color("#dfe5e9");cam=new T.PerspectiveCamera(38,1,.1,2500);ctl=new T.OrbitControls(cam,ren.domElement);ctl.maxPolarAngle=Math.PI*.62;ctl.minDistance=2;ctl.addEventListener("change",draw);
+   T=root.THREE;ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));wrap.prepend(ren.domElement);ren.domElement.style.cssText="display:block;touch-action:none";
+   sc=new T.Scene();sc.background=new T.Color("#dfe5e9");cam=new T.PerspectiveCamera(38,1,.1,2500);ctl=new T.MapControls(cam,wrap);wrap.style.touchAction="none";ctl.maxPolarAngle=Math.PI*.62;ctl.minDistance=1.5;ctl.addEventListener("change",draw);
    sc.add(new T.HemisphereLight(0xffffff,0x9aa4ad,.75));const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(-30,60,45);sc.add(sun);
-   let down;const ray=new T.Raycaster(),el=ren.domElement;el.addEventListener("pointerdown",e=>down=[e.clientX,e.clientY]);
-   el.addEventListener("pointerup",e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const b=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);
-    const o=ray.intersectObjects(pick)[0]?.object;sel?.material.emissive.set(0);sel=o||null;info.hidden=!o;if(o){o.material.emissive.set("#444444");info.textContent=o.userData.text}draw()});
+   const ray=new T.Raycaster(),at=e=>{const b=wrap.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);return ray.intersectObjects(pick.filter(o=>o.parent.visible),false)[0]?.object};
+   let down;wrap.addEventListener("pointerdown",e=>down=e.button?null:{x:e.clientX,y:e.clientY,tag:e.target.closest(".tag3d")?._it?.edit});
+   wrap.addEventListener("pointerup",e=>{const d=down;down=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;edit(d.tag||at(e)?.userData.edit)});
+   tags.addEventListener("click",e=>{const it=e.target.closest(".tag3d")?._it;if(it?.edit&&e.detail===0)edit(it.edit)}); // keyboard
+   wrap.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")return;const o=e.target.closest(".tag3d")?null:at(e);wrap.style.cursor=o?"pointer":"grab";if(o!==hover){hover=o;mark();draw()}});
+   wrap.addEventListener("wheel",e=>{e.preventDefault();e.stopImmediatePropagation();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);zoomAt(Math.exp(Math.max(-240,Math.min(240,d))*.0016),e.clientX,e.clientY)},{capture:true,passive:false});
+   wrap.addEventListener("dblclick",e=>zoomAt(.5,e.clientX,e.clientY));
   }
   async function refresh(){
    dirty=true;if(!box.clientWidth||busy)return; // hidden tab: rebuilt when it is opened
@@ -128,7 +193,7 @@
    busy=false;
   }
   new ResizeObserver(()=>{if(dirty&&box.clientWidth)refresh();else draw()}).observe(box);
-  return {refresh,view};
+  return {refresh,view,zoom:zoomAt,turn,clear:()=>{selKey="";mark();draw()}};
  }
  root.Layout3D={checkHeights,create};
 })(globalThis);

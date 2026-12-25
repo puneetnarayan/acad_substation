@@ -13,17 +13,18 @@
   const lane=(s.roomY-CUT_START-cutN*cutW)/count,startX=Math.max(0,Number(s.startX)||0),placements=[];
   const active=panels.filter(p=>String(p.draw??"Yes").toLowerCase()!=="no").sort((a,b)=>(+a.order||0)-(+b.order||0));
   for(const floor of [1,3]){
-   let row=1,prevCategory="",prevWidth=0,cursor=startX,used=0;
+   let row=1,prevCategory="",prevWidth=0,prevGap=0,prevId="",cursor=startX,used=0;
    active.filter(p=>floorOf(p)===floor).forEach((p,i)=>{
-    const cat=String(p.category||p.type||"Other"),w=Math.max(0,+p.width||0),d=Math.max(0,+p.depth||0),gap=Number.isFinite(+p.gap)?+p.gap:0;
+    const cat=String(p.category||p.type||"Other"),w=Math.max(0,+p.width||0),d=Math.max(0,+p.depth||0);
     const lg=used>0&&(w>LONG_PANEL||prevWidth>LONG_PANEL)?longGap(s):0;
-    const inter=prevCategory&&cat!==prevCategory?Math.max(1000,+s.categoryGap||1000,lg):Math.max(gap,lg);
+    const change=prevCategory&&cat!==prevCategory,gapMin=change?Math.max(1000,+s.categoryGap||1000,lg):lg;
+    const inter=Math.max(prevGap,gapMin); // "Gap after" of the previous panel, unless a rule needs more
     if(used>0&&cursor+w+inter>s.roomX-1000){row++;cursor=startX;used=0;}
     const r=Math.min(row,count),k=Math.min(Math.max(0,r-1),Math.max(0,cutN-1));
     if(used)cursor+=inter;
     const y=cutN?CUT_START+k*(lane+cutW)+(cutW-d)/2:CUT_START+(r-1)*(lane+cutW)+(lane-d)/2;
-    placements.push({id:p.id||"Panel "+(i+1),type:root.PanelColors.typeName(p.type),floor,row:r,x:s.direction==="-x"?s.roomX-cursor-w:cursor,y,w,d,h:heightOf(p,s),frontDir:rowFront(s,floor,r),front:Math.max(0,+p.front||0),rear:Math.max(0,+p.rear||0),raw:p,categoryGap:used?inter:0});
-    cursor+=w;used++;prevCategory=cat;prevWidth=w;
+    placements.push({id:p.id||"Panel "+(i+1),type:root.PanelColors.typeName(p.type),floor,row:r,x:s.direction==="-x"?s.roomX-cursor-w:cursor,y,w,d,h:heightOf(p,s),frontDir:rowFront(s,floor,r),front:Math.max(0,+p.front||0),rear:Math.max(0,+p.rear||0),raw:p,categoryGap:used?inter:0,gapFrom:used?prevId:"",gapMin:used?gapMin:0});
+    cursor+=w;used++;prevCategory=cat;prevWidth=w;prevGap=Number.isFinite(+p.gap)?+p.gap:0;prevId=p.id;
    });
   }
   return {placements,lane,cutN,cutW,rowCount:count,cutouts:Array.from({length:cutN},(_,i)=>CUT_START+i*(lane+cutW))};
