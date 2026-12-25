@@ -13,7 +13,7 @@
     .grid{margin-bottom:12px}.grid .card{margin:0}.metric-label,.metric-note,.footer-note{color:var(--mute)}.metric-value{font-size:21px;font-weight:650}.section-title{font-size:14px;font-weight:650;margin:0 0 8px}
     .table-wrap{max-height:calc(100vh - 150px)}td{border-right:1px solid var(--line2)}td.empty{color:var(--mute)}td[contenteditable]{min-width:70px;height:30px}td[contenteditable]:hover{box-shadow:inset 0 0 0 1px var(--field)}td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px;background:var(--card)}
     .flagged-cell{background:var(--warnbg)!important}
-    .tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center}.tier-track{height:14px;border-radius:4px;background:var(--head);overflow:hidden}.tier-fill{height:100%;background:var(--accline)}.tier span{white-space:nowrap}
+    .toggle3d{display:flex;align-items:center;gap:5px}td>.rowpick{min-width:0;width:16px;height:16px;min-height:0;display:block}#validationTable td:nth-child(3){white-space:normal;min-width:300px}#validationTable td:last-child{width:1%}.tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center}.tier-track{height:14px;border-radius:4px;background:var(--head);overflow:hidden}.tier-fill{height:100%;background:var(--accline)}.tier span{white-space:nowrap}
     .empty-state{padding:22px 12px;text-align:center;color:var(--mute);border:1px dashed var(--field);border-radius:8px}.footer-note{margin-top:10px}
   </style>
 </head>
@@ -37,7 +37,7 @@
           <div><div class="metric-label">Failures</div><div class="metric-value" id="validationFail">0</div></div>
           <div><div class="metric-label">Not evaluated</div><div class="metric-value" id="validationNE">0</div></div>
         </div>
-        <div class="table-wrap"><table id="validationTable"><thead><tr><th>Check</th><th>Status</th><th>Finding / action</th></tr></thead><tbody><tr><td colspan="3" class="empty">Validation will run when data are loaded.</td></tr></tbody></table></div>
+        <div class="table-wrap"><table id="validationTable"><thead><tr><th>Check</th><th>Status</th><th>Finding / action</th><th></th></tr></thead><tbody><tr><td colspan="4" class="empty">Validation will run when data are loaded.</td></tr></tbody></table></div>
       </div>
       <div class="split">
         <div><div class="card"><h2 class="section-title">Tray use</h2><div class="table-wrap"><table id="sampleTable"><thead><tr><th>Tray ID</th><th>Type</th><th>Width (mm)</th><th>Used (mm)</th><th>Occupancy</th><th>Cables</th></tr></thead><tbody><tr><td colspan="6" class="empty">No trays yet.</td></tr></tbody></table></div></div><div class="card"><h2 class="section-title">Data readiness</h2><div class="table-wrap"><table><thead><tr><th>Data group</th><th>Status</th><th>Next step</th></tr></thead><tbody id="readiness">
@@ -48,6 +48,13 @@
 <script>
 const SUBSTATION_LAYOUT_JSON_URL='https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json';
 const SUBSTATION_LAYOUT_DXF_URL='https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf';
+// Messages show in the layout app, so that both parts use one stack.
+if(window.parent!==window)notify=(...a)=>parent.notify(...a);
+let toolState={page:'',q:'',missing:false};
+// Where to fix what a check reports.
+const CHECK_PAGES=[[/tray (width|capacity|required)|duplicate tray|loading/i,'Cable Tray Master'],[/equipment/i,'Equipment Master'],[/route segment/i,'Route Segments'],[/^(route required|duplicate route)/i,'Route Definition'],[/^cable|^duplicate cable|route and procurement|voltage|ampacity|short-circuit/i,'Cable Schedule'],[/segregation/i,'Engineering Rules']];
+function checkLink(r){const p=CHECK_PAGES.find(x=>x[0].test(r.name));return p&&r.status!=='PASS'?'<button class="btn" type="button" data-open-page="'+p[1]+'"'+(/required fields|references|length completeness/.test(r.name)&&/^(FAIL|WARNING)$/.test(r.status)?' data-missing':'')+'>Open '+escapeHtml((PAGE_NAMES[p[1]]||p[1]).toLowerCase())+'</button>':'';}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open-page]');if(!b)return;toolState={page:b.dataset.openPage,q:'',missing:b.hasAttribute('data-missing')};parent.postMessage({type:'PUNEET_CAD_OPEN',page:b.dataset.openPage},location.origin);});
 let currentPage='Dashboard',showPage=()=>{},exportWorkbook=()=>{};
 const PAGE_NAMES={'Project Setup':'Cable project settings','Equipment Master':'Equipment','Drawing & Layout Inputs':'Drawing references','Electrical Configuration':'Electrical configuration','Feeder & Cable Generation':'Feeders','Cable Specifications':'Cable specifications','Cable Schedule':'Cable schedule','Route Definition':'Routes','Route Segments':'Route segments','Equipment Rows':'Equipment rows','Cable Tray Master':'Trays','Tray Allocation':'Tray allocation','Tray Cross Sections':'Cross sections','Engineering Rules':'Cable rules'};
 let latestSubstationLayout=null,latestSubstationLayoutStatus='Loading published sample layout…';
@@ -182,7 +189,7 @@ document.addEventListener('input',event=>{
  if(!Array.isArray(sampleData[sheet])||!sampleData[sheet][row])return;
  const value=cell.innerText.replace(/\u00a0/g,' ').trim();
  sampleData[sheet][row][field]=value;
- cell.classList.toggle('flagged-cell',value==='');
+ cell.classList.toggle('flagged-cell',value==='');bulkUndo=null;const undoBtn=document.getElementById('bulkUndo');if(undoBtn)undoBtn.hidden=true;
  cell.title=value===''?'Missing input — requires review':'Edited; calculations refresh automatically';
  scheduleCalculationRefresh();
 });
@@ -190,6 +197,31 @@ document.addEventListener('change',event=>{
  if(event.target.matches('input,select,textarea'))scheduleCalculationRefresh();
 });
 
+/* Search, filter and bulk edit of the cable tables. The state is kept while a page is drawn again. */
+const ALWAYS_SHOWN={Tray_Master:['Tray_ID','Tray_Type','Width_mm','Tier','Used_Width_mm']},NEEDED=['Width_mm','Tier','Tray_Type'];
+// Fields that a check needs come first, even before they have a value.
+const columnRank=(k,always,keys)=>always.includes(k)?always.indexOf(k):100+keys.indexOf(k);
+let cablePicked=new Set(),bulkUndo=null;
+const fromLayout=(sheet,r)=>['Equipment_Master','Panel_Layout'].includes(sheet)&&(sheet==='Panel_Layout'||String(r.Source_App||'').includes('acad_substation'));
+function cableTools(sheet,keys){
+ const page=currentPage,rows=sampleData[sheet],box=document.getElementById('cableTools'),table=box.nextElementSibling.querySelector('table'),trs=[...table.tBodies[0].rows],key=activeEcrStorageKey+'|'+sheet;
+ if(toolState.page!==page)toolState={page,q:'',missing:false};cablePicked=new Set(rows.filter(r=>cablePicked.has(r)));
+ box.innerHTML='<input type="search" id="cableSearch" placeholder="Search" aria-label="Search the table"><label class="toggle3d"><input type="checkbox" id="cableMissing"> With missing values</label><span class="hint" id="cableShown" role="status"></span><button class="btn" type="button" id="bulkUndo">Undo bulk change</button><div class="bulk" role="group" aria-label="Change the ticked rows"><b></b><select aria-label="Field to change">'+keys.slice(1).map(k=>'<option value="'+escapeHtml(k)+'">'+escapeHtml(k.replace(/_/g,' '))+'</option>').join('')+'</select><input type="text" placeholder="New value" aria-label="New value"><button class="btn primary" type="button" data-do="apply">Apply</button><button class="btn danger" type="button" data-do="delete">Delete</button></div>';
+ const $q=id=>document.getElementById(id),bulk=box.querySelector('.bulk'),field=bulk.querySelector('select'),value=bulk.querySelector('input');$q('cableSearch').value=toolState.q;$q('cableMissing').checked=toolState.missing;$q('bulkUndo').hidden=bulkUndo?.key!==key;if(keys.includes(toolState.field))field.value=toolState.field;field.onchange=()=>toolState.field=field.value;
+ const head=table.tHead.rows[0],th=document.createElement('th'),all=document.createElement('input');all.type='checkbox';all.setAttribute('aria-label','Tick all rows shown');th.append(all);head.prepend(th);
+ trs.forEach((tr,i)=>{const td=document.createElement('td'),c=document.createElement('input');c.type='checkbox';c.className='rowpick';c.disabled=fromLayout(sheet,rows[i]);td.title=c.disabled?'This row comes from the layout. Change it on the Panels page.':'';c.setAttribute('aria-label','Tick '+(rows[i][keys[0]]||'row '+(i+1)));c.onchange=()=>{c.checked?cablePicked.add(rows[i]):cablePicked.delete(rows[i]);count();};td.append(c);tr.prepend(td);});
+ const count=()=>{const shown=trs.filter(t=>!t.hidden),can=shown.filter(t=>!t.cells[0].firstChild.disabled).length,n=cablePicked.size;trs.forEach((t,i)=>t.cells[0].firstChild.checked=cablePicked.has(rows[i]));all.checked=n>0&&n===can;all.indeterminate=n>0&&n<can;all.disabled=!can;bulk.hidden=!n;bulk.querySelector('b').textContent=n+' ticked';$q('cableShown').textContent=shown.length<trs.length?shown.length+' of '+trs.length+' shown':trs.length+' record'+(trs.length===1?'':'s');};
+ const filter=()=>{toolState.q=$q('cableSearch').value;toolState.missing=$q('cableMissing').checked;const words=toolState.q.toLowerCase().split(/\s+/).filter(Boolean);
+  trs.forEach((t,i)=>{const text=Object.values(rows[i]).join(' ').toLowerCase();t.hidden=!words.every(w=>text.includes(w))||toolState.missing&&!t.querySelector('.flagged-cell');if(t.hidden)cablePicked.delete(rows[i]);});count();};
+ $q('cableSearch').oninput=filter;$q('cableMissing').onchange=filter;all.onchange=()=>{trs.forEach((t,i)=>{if(!t.hidden&&!t.cells[0].firstChild.disabled)all.checked?cablePicked.add(rows[i]):cablePicked.delete(rows[i]);});count();};
+ const done=msg=>{refreshCalculationsNow();renderModule(page);notify(msg,false);},keep=()=>bulkUndo={key,sheet,rows:JSON.parse(JSON.stringify(rows))};
+ const apply=()=>{const n=cablePicked.size,name=field.selectedOptions[0].textContent,v=value.value.trim();if(!n)return;keep();cablePicked.forEach(r=>r[field.value]=v);toolState.field=field.value;done(name+(v===''?' cleared':' set to '+v)+' in '+n+' row'+(n===1?'':'s')+'.');};
+ value.onkeydown=e=>{if(e.key==='Enter')apply();};
+ bulk.onclick=async e=>{const w=e.target.dataset.do;if(w==='apply')apply();
+  if(w==='delete'){const gone=new Set(cablePicked),n=gone.size;if(!await ask('Delete '+n+' row'+(n===1?'':'s')+'?',{ok:'Delete',danger:true})||currentPage!==page||sampleData[sheet]!==rows)return;keep();sampleData[sheet]=rows.filter(r=>!gone.has(r));cablePicked.clear();done(n+' row'+(n===1?'':'s')+' deleted.');}};
+ $q('bulkUndo').onclick=()=>{sampleData[sheet]=bulkUndo.rows;bulkUndo=null;cablePicked.clear();done('Bulk change undone.');};
+ filter();
+}
 function renderModule(page) {
     const map = {
       'Equipment Master':'Equipment_Master','Cable Specifications':'Cable_Spec_Master',
@@ -202,8 +234,8 @@ function renderModule(page) {
     };
     const sheet = map[page];
     const rows = sampleData[sheet] || [];
-    const keys = [...new Set(rows.flatMap(r=>Object.keys(r)))];
-    const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k.replace(/_/g,' '))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+keys.map(k=>{const v=r[k];const empty=v===undefined||v===null||String(v).trim()==='',blank=empty&&k in r;return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+i+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="'+(blank?'Missing value. ':'')+'Click to edit">'+(empty?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No records yet. Import a workbook, or load sample data from Issues, Cables tab.</div>';
+    const always=ALWAYS_SHOWN[sheet]||[],keys = [...new Set([...rows.flatMap(r=>Object.keys(r)),...always])];if(always.length)keys.sort((a,b)=>columnRank(a,always,keys)-columnRank(b,always,keys));
+    const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k.replace(/_/g,' '))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+keys.map(k=>{const v=r[k];const empty=v===undefined||v===null||String(v).trim()==='',blank=empty&&(k in r||NEEDED.includes(k)&&always.includes(k));return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+i+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="'+(blank?'Missing value. ':'')+'Click to edit">'+(empty?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No records yet. Import a workbook, or load sample data from Issues, Cables tab.</div>';
     const descriptions = {
       'Project Setup':'Settings used by the cable checks. The layout values come from the layout pages',
       'Equipment Master':'Panels come from the layout. Click a cell to edit it',
@@ -221,7 +253,8 @@ function renderModule(page) {
       'Engineering Rules':'Review these rules for your project before you rely on them'
     };
     currentPage=page;
-    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(PAGE_NAMES[page]||page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button><button class="btn" id="moduleImport">Import Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate draft cables</button><button class="btn" id="generateInstrumentCables">Generate instrument cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose trays</button><button class="btn" id="downloadAllocationReport">Download CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported files</button><button class="btn primary" id="loadPublishedLayout">Load published layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open JSON</a><button class="btn" id="addDrawingReference">Add drawing file</button>' : '')+'</div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:12px"><div class="section-title">Published drawing</div><div id="drawingAvailabilityStatus" class="muted">Checking the published files</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"></div></div>' : '')+'<div class="card"><h2 class="section-title">'+rows.length+' records</h2>'+table+'</div>';
+    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(PAGE_NAMES[page]||page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button><button class="btn" id="moduleImport">Import Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate draft cables</button><button class="btn" id="generateInstrumentCables">Generate instrument cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose trays</button><button class="btn" id="downloadAllocationReport">Download CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported files</button><button class="btn primary" id="loadPublishedLayout">Load published layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open JSON</a><button class="btn" id="addDrawingReference">Add drawing file</button>' : '')+'</div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:12px"><div class="section-title">Published drawing</div><div id="drawingAvailabilityStatus" class="muted">Checking the published files</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"></div></div>' : '')+(rows.length?'<div class="tools" id="cableTools"></div>':'')+'<div class="card"'+(rows.length?' style="padding:0;overflow:hidden"':'')+'>'+table+'</div>';
+    if(rows.length)cableTools(sheet,keys);
     document.getElementById('moduleImport').addEventListener('click',()=>document.getElementById('excelFile').click());
     document.getElementById('moduleDownload').addEventListener('click',downloadWorkbook);
     if(page==='Drawing & Layout Inputs'||page==='Substation Layout') refreshDrawingAvailability();
@@ -684,7 +717,7 @@ function runValidation(){
    const missingTier=trayRows.filter(r=>r.Tier===undefined||r.Tier===null||String(r.Tier).trim()==='');
    const badTier=trayRows.filter(r=>r.Tier!==undefined&&r.Tier!==null&&String(r.Tier).trim()!==''&&!(Number.isInteger(Number(r.Tier))&&Number(r.Tier)>=1&&Number(r.Tier)<=10));
    const tierStatus=badTier.length?'FAIL':missingTier.length?'NOT EVALUATED':'PASS';
-   add(badWidth.length?'FAIL':tierStatus,'Tray width and tier limits', (badWidth.length?badWidth.length+' tray(s) have invalid or missing width. ':'')+(badTier.length?badTier.length+' tray(s) have tier outside 1–10. ':missingTier.length?'Tier data are absent from '+missingTier.length+' tray record(s); tier compliance cannot be evaluated. ':'')||'All tray widths are positive and tiers are between 1 and 10.');
+   add('Tray width and tier limits',badWidth.length?'FAIL':tierStatus, (badWidth.length?badWidth.length+' tray(s) have invalid or missing width. ':'')+(badTier.length?badTier.length+' tray(s) have tier outside 1–10. ':missingTier.length?'Tier data are absent from '+missingTier.length+' tray record(s); tier compliance cannot be evaluated. ':'')||'All tray widths are positive and tiers are between 1 and 10.');
  }
  const specs=rows('Cable_Spec_Master');
  const hasDiameter=specs.length&&specs.some(r=>['Outside_Diameter_mm','OD_mm','Diameter_mm','Cable_OD_mm'].some(k=>Number(r[k])>0));
@@ -693,7 +726,7 @@ function runValidation(){
  results.sort((a,b)=>order[a.status]-order[b.status]);
  const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0};results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
  const body=document.getElementById('validationTable')?.querySelector('tbody');
- if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+ if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td><td>'+checkLink(r)+'</td></tr>').join('');
  [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
  latestValidationResults=results;
  return results;
@@ -762,7 +795,7 @@ runValidation = function(){
       const problems=[];
       const groups={}; usable.forEach(s=>(groups[routeId(s)]??=[]).push(s));
       Object.entries(groups).forEach(([rid,list])=>{list.sort((a,b)=>seq(a)-seq(b));for(let i=1;i<list.length;i++){if(seq(list[i])===seq(list[i-1]))problems.push(rid+': duplicate segment sequence '+seq(list[i]));if(toNode(list[i-1])!==fromNode(list[i]))problems.push(rid+': gap between '+toNode(list[i-1])+' and '+fromNode(list[i]));}});
-      add(problems.length?'FAIL':'PASS','Route segment continuity',problems.length?problems.slice(0,8).join('; ')+(problems.length>8?' …':''):'All sequenced route segments join end-to-end.');
+      add('Route segment continuity',problems.length?'FAIL':'PASS',problems.length?problems.slice(0,8).join('; ')+(problems.length>8?' …':''):'All sequenced route segments join end-to-end.');
     }
   }
   // IMCC normal-state interlock: only checks explicit ON/OFF states in loaded records.
@@ -780,7 +813,7 @@ runValidation = function(){
       if(!a||!b||!c||(!on(a)&&!off(a))||(!on(b)&&!off(b))||(!on(c)&&!off(c)))bad.push(val(r,['IMCC_ID','IMCC_Tag','Tag'])||'(IMCC row)'+': incomplete/unknown switching state');
       else if(Number(on(a))+Number(on(b))!==1||!off(c))bad.push((val(r,['IMCC_ID','IMCC_Tag','Tag'])||'(IMCC row)')+': expected exactly one incomer ON, other OFF, coupler OFF');
     });
-    add(bad.length?'FAIL':'PASS','IMCC normal-state interlock',bad.length?bad.slice(0,8).join('; '):'Explicit IMCC switching states comply with the configured normal-state rule.');
+    add('IMCC normal-state interlock',bad.length?'FAIL':'PASS',bad.length?bad.slice(0,8).join('; '):'Explicit IMCC switching states comply with the configured normal-state rule.');
   }
   // Required equipment data readiness, without assigning defaults to missing fields.
   const motors=rows('Motor_Register');
@@ -789,14 +822,14 @@ runValidation = function(){
     const fields=[['Tag',['Motor_Tag','Tag','Equipment_Tag']],['kW',['kW','Rated_kW','Power_kW']],['Voltage',['Voltage_kV','Voltage_V','Rated_Voltage']],['Starting method',['Starting_Method','Start_Method']],['Source',['Source','From','Source_Tag']],['Destination',['Destination','To','Destination_Tag']]];
     let missing=0; const examples=[];
     motors.forEach((m,i)=>fields.forEach(([label,keys])=>{if(!val(m,keys)){missing++;if(examples.length<6)examples.push((val(m,['Motor_Tag','Tag','Equipment_Tag'])||'motor row '+(i+2))+': '+label);}}));
-    add(missing?'WARNING':'PASS','Motor data completeness',missing?missing+' required motor field(s) missing: '+examples.join('; ')+(missing>6?' …':''):'Tag, power, voltage, starting method and source/destination are populated for all motors.');
+    add('Motor data completeness',missing?'WARNING':'PASS',missing?missing+' required motor field(s) missing: '+examples.join('; ')+(missing>6?' …':''):'Tag, power, voltage, starting method and source/destination are populated for all motors.');
   }
   // Re-render results and counters including the additional checks.
   const order={'FAIL':0,'WARNING':1,'NOT EVALUATED':2,'PASS':3};
   results.sort((a,b)=>(order[a.status]??4)-(order[b.status]??4));
   const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0}; results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
   const body=document.getElementById('validationTable')?.querySelector('tbody');
-  if(body) body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+  if(body) body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td><td>'+checkLink(r)+'</td></tr>').join('');
   [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
   latestValidationResults=results;
   return results;
@@ -859,7 +892,7 @@ runValidation = function(){
  add('Segregation rules',!rules.length?'NOT EVALUATED':!segregationEval?'NOT EVALUATED':segregationFindings.length?'FAIL':'PASS',!rules.length?'No Segregation_Rules records loaded.':!segregationEval?'No assigned tray contains multiple categorized cables to compare.':segregationFindings.length?segregationFindings.slice(0,6).join('; '):'No same-tray category conflict was found against explicit segregation rules.');
  const order={'FAIL':0,'WARNING':1,'NOT EVALUATED':2,'PASS':3};results.sort((a,b)=>(order[a.status]??4)-(order[b.status]??4));
  const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0};results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
- const body=document.getElementById('validationTable')?.querySelector('tbody');if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+ const body=document.getElementById('validationTable')?.querySelector('tbody');if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td><td>'+checkLink(r)+'</td></tr>').join('');
  [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
  latestValidationResults=results;return results;
 };

@@ -50,7 +50,7 @@
 <div class="plan-wrap"><form id="moveCard" hidden></form><div id="previewViewport"><svg id="preview" viewBox="0 0 1000 650" role="img" aria-label="Substation plan"></svg></div></div>
 <div class="exitinfo"><div id="wallExitStatus" class="hint">Turn marking on, then drag a rectangle across a wall.</div><div id="wallExitCoords" class="hint"></div><div id="wallExitDetails" class="hint">No cable exit selected.</div></div></div>
 <div class="card drawing" id="floor3PlanPanel"><div class="bar"><b>Floor 3</b><span class="hint" id="floor3Hint" style="margin:0"></span></div><div class="sheet"><svg id="previewFloor3" viewBox="0 0 1000 650" role="img" aria-label="Floor 3 plan"></svg></div></div><p class="hint">The drawing is a planning aid. Check dimensions and clearances before issuing it.</p></section>
-<section id="view3d" class="tabpane hidden"><div class="top"><h1>3D view</h1><p>Drag to move, scroll to zoom, right-drag to rotate. Click a panel or dimension to edit it</p></div>
+<section id="view3d" class="tabpane hidden"><div class="top"><h1>3D view</h1><p class="mouse-hint">Drag to move, scroll to zoom, right-drag to rotate. Click a panel or dimension to edit it</p><p class="touch-hint">Drag to move. Use two fingers to zoom and rotate. Tap a panel or dimension to edit it</p></div>
 <div class="card drawing"><div class="bar"><button class="btn" type="button" data-view3d="overview">Overview</button><button class="btn" type="button" data-view3d="top">Top</button><button class="btn" type="button" data-view3d="front">Front</button><button class="btn" type="button" data-view3d="row1">Row 1 close-up</button><button class="btn" type="button" data-view3d="aisle">Walk the aisle</button><button class="btn" type="button" data-view3d="cellar">Cellar</button></div><div id="stage3d"><div id="note3d">Loading the 3D view…</div><div class="nav3d"><button type="button" class="btn" data-nav3d="in" title="Zoom in" aria-label="Zoom in">＋</button><button type="button" class="btn" data-nav3d="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" class="btn" data-nav3d="left" title="Rotate left" aria-label="Rotate left">↺</button><button type="button" class="btn" data-nav3d="right" title="Rotate right" aria-label="Rotate right">↻</button><button type="button" class="btn" data-nav3d="up" title="Tilt towards top view" aria-label="Tilt towards top view">▲</button><button type="button" class="btn" data-nav3d="down" title="Tilt towards side view" aria-label="Tilt towards side view">▼</button></div><form id="edit3d" hidden novalidate></form></div><div class="bar bar3d" style="border-top:1px solid var(--line2);border-bottom:0"><label class="toggle3d">Show <select id="show3d-floor"><option value="1">Floor 1</option><option value="3">Floor 3</option></select></label><label class="toggle3d"><input type="checkbox" id="show3d-walls" checked> Walls</label><label class="toggle3d"><input type="checkbox" id="show3d-cellar" checked> Cellar</label><label class="toggle3d"><input type="checkbox" id="show3d-tx" checked> Transformers</label><label class="toggle3d"><input type="checkbox" id="show3d-bus" checked> Bus ducts</label><label class="toggle3d"><input type="checkbox" id="show3d-labels" checked> Names</label><label class="toggle3d"><input type="checkbox" id="show3d-dims" checked> Dimensions</label><label class="toggle3d"><input type="checkbox" id="show3d-all"> Whole building</label></div></div><div id="heightStatus" class="status" role="status" style="margin:0 0 12px"></div>
 <div class="split"><div class="panel"><h2>Panel categories: colours and heights</h2><p class="hint" style="margin:0 0 7px">Colours apply to the plan, 3D, PDF and DXF. A dimension entered here is set on every panel in that category. Heights include the base frame and top bus chamber.</p><div id="categoryTable" class="table-wrap" style="max-height:none"></div><input type="hidden" id="categoryColors" value="{}"><input type="hidden" id="categoryHeights" value="{}"><input type="hidden" id="rowFronts" value="{}"></div>
 <div><div class="panel"><h2>Building heights</h2><div class="grid" style="grid-template-columns:repeat(2,minmax(120px,1fr))"><div class="field"><label for="roomClear">Panel floor clear height (mm)</label><input id="roomClear" type="number" min="1000" step="50" value="4500"></div><div class="field"><label for="cellarClear">Cellar clear height, floor to roof bottom (mm)</label><input id="cellarClear" type="number" min="500" step="50" value="5000"></div><div class="field"><label for="minCeilingGap">Minimum gap above panels (mm)</label><input id="minCeilingGap" type="number" min="0" step="50" value="0"></div><div class="field"><label for="slabThickness">Slab thickness (mm)</label><input id="slabThickness" type="number" min="0" step="50" value="200"></div><div class="field"><label for="sillHeight">Window sill height (mm)</label><input id="sillHeight" type="number" min="0" step="50" value="900"></div><div class="field"><label for="ahuHeight">AHU unit height (mm)</label><input id="ahuHeight" type="number" min="0" step="50" value="2500"></div></div><p class="hint">Confirm the panel floor, slab, sill and AHU heights: their starting values are assumptions.</p></div>
@@ -64,7 +64,7 @@
 </main></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
 <script src="panel-colors.js"></script><script src="layout-rules.js"></script><script src="layout-3d.js"></script><script src="plan-tools.js"></script>
-<script src="help.js"></script><script src="shell.js"></script>
+<script src="help.js"></script><script src="shell.js"></script><script src="tables.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const seedPanels=()=>{
@@ -128,7 +128,7 @@ function renderGeneric(id,items,fields,types){let h="<table><thead><tr>"+fields.
 function readSettings(){return {plantName:$("plantName").value,substationCount:substationData.length,activeSubstation:$("activeSubstation").value,buildingConfig:$("buildingConfig").value,projectName:$("projectName").value,drawingName:$("drawingName").value,roomX:+$("roomX").value||75000,roomY:+$("roomY").value||25000,wallThickness:+$("wallThickness").value||0,startX:+$("startX").value||2000,categoryGap:+$("categoryGap").value||1000,startY:+$("startY").value||1000,defaultGap:+$("defaultGap").value||0,longPanelGap:Math.max(0,Number($("longPanelGap").value)||0),direction:$("direction").value,front:$("front").value,defaultHeight:+$("defaultHeight").value||2200,dimOffset:+$("dimOffset").value||250,panelRows:+$("panelRows").value||4,cutoutCount:+$("cutoutCount").value||0,cutoutWidth:+$("cutoutWidth").value||0,minRearWall:+$("minRearWall").value||0,cutoutTotal:(+$("cutoutCount").value||0)*(+$("cutoutWidth").value||0),widthOutsideCutouts:(+$("roomY").value||25000)-((+$("cutoutCount").value||0)*(+$("cutoutWidth").value||0)),ahuRequired:$("ahuRequired").value,ahuX:+$("ahuX").value||0,ahuY:+$("ahuY").value||0,ahuLocation:$("ahuLocation").value,ahuLevel:$("ahuLevel").value,ahuClearance:+$("ahuClearance").value||0,panelFloor:$("panelFloor").value,floorLevels:$("floorLevels").value,cellarLocation:$("cellarLocation").value,siteX:+$("siteX").value||0,siteY:+$("siteY").value||0,freeNorth:+$("freeNorth").value||0,freeSouth:+$("freeSouth").value||0,freeEast:+$("freeEast").value||0,freeWest:+$("freeWest").value||0,menToiletX:+$("menToiletX").value||0,menToiletY:+$("menToiletY").value||0,womenToiletX:+$("womenToiletX").value||0,womenToiletY:+$("womenToiletY").value||0,officeX:+$("officeX").value||0,officeY:+$("officeY").value||0,supportLocation:$("supportLocation").value,...Object.fromEntries(Object.entries(HEIGHT_DEFAULTS).map(([k,d])=>[k,typeof d==="string"?$(k).value||d:$(k).value===""||!Number.isFinite(+$(k).value)?d:+$(k).value]))}}
 // p.row always holds the row a panel is drawn in; p.fixedRow is the row the user chose, if any.
 function calculatePlacements(s){const g=LayoutRules.place(state.panels,s);g.placements.forEach(p=>p.raw.row=p.row);return g}
-function updateStats(extraProblems=[]){
+function updateStats(){
  const s=readSettings(),{placements,lane,cutN,cutW,rowCount}=calculatePlacements(s);
  const active=state.panels.filter(p=>p.draw!=="No");
  const lengthByRow={};placements.forEach(p=>{const k=p.floor+"-"+p.row;lengthByRow[k]=(lengthByRow[k]||0)+p.w+(+p.raw.gap||0)});
@@ -139,47 +139,49 @@ function updateStats(extraProblems=[]){
  $("cutoutSummary").innerHTML="Cutout total: <strong>"+(cutN*cutW).toLocaleString()+" mm</strong> · Width outside cutout strips: <strong>"+(s.roomY-cutN*cutW).toLocaleString()+" mm</strong>";
  $("floorSchedule").value=s.floorLevels==="G + 1"?"G: cellar · 1: panels · Above 1: roof":"G: cellar · 1: panels · 2: cellar · 3: panels · Above 3: roof";
  $("floorHelp").textContent=s.floorLevels==="G + 1"?"G+1 configuration: ground floor is cellar; panels are planned on floor 1; roof is above floor 1.":"G+3 configuration: G and floor 2 are cellar levels; switchgear panels are planned on floors 1 and 3; roof is above floor 3.";
- const problems=[],seen=new Set();
+ const problems=[],seen=new Set(),links=new Map();
+ // say(message, where to fix it): {kind,i,k} is a table row and field, {setting} is a setting.
+ const say=(msg,...to)=>{problems.push(msg);links.set(msg,[...(links.get(msg)||[]),...to])},row=(kind,i,k)=>({kind,i,k}),at=(o,k)=>row("panel",state.panels.indexOf(o),k),set=id=>({setting:id});
  $("panelTable").querySelectorAll("[data-k=fixedRow]").forEach(el=>{const p=state.panels[+el.dataset.i];el.placeholder=p&&p.draw!=="No"?"Auto: "+p.row:"Auto"});
  active.forEach((p,i)=>{
   const id=String(p.id||"").trim(),type=String(p.type||"").toUpperCase(),height=LayoutRules.heightOf(p,s);
-  if(!id||!p.width||!p.depth||+p.width<=0||+p.depth<=0)problems.push((id||"Unnamed panel")+": invalid ID or dimensions");
-  if(seen.has(id))problems.push("Duplicate panel ID: "+id);seen.add(id);
+  if(!id||!p.width||!p.depth||+p.width<=0||+p.depth<=0)say((id||"Unnamed panel")+": invalid ID or dimensions",at(p,!id?"id":+p.width>0?"depth":"width"));
+  if(seen.has(id))say("Duplicate panel ID: "+id,at(p,"id"));seen.add(id);
   const maxH=type.includes("33KV")||type.includes("33 KV")?3500:type.includes("6.6KV")||type.includes("6.6 KV")?2500:2200;
-  if(height>maxH)problems.push((id||"Panel")+": height exceeds "+maxH+" mm");
+  if(height>maxH)say((id||"Panel")+": height exceeds "+maxH+" mm",at(p,"height"));
  });
- if(s.direction!=="x"&&s.direction!=="-x")problems.push("Four-row layout currently requires lineup direction along X.");
- if(s.roomX<=0||s.roomY<=0)problems.push("Room dimensions must be positive.");
- if(s.widthOutsideCutouts<0)problems.push("Cutout widths exceed room depth.");
- if(cutN!==4||cutW!==2000)problems.push("Cutout rule differs from requested default: 4 × 2000 mm.");
- if(s.siteX>0&&s.roomX+s.freeEast+s.freeWest>s.siteX)problems.push("Room + east/west reserved margins exceed allocated site X.");
- if(s.siteY>0&&s.roomY+s.freeNorth+s.freeSouth>s.siteY)problems.push("Room + north/south reserved margins exceed allocated site Y.");
+ if(s.direction!=="x"&&s.direction!=="-x")say("Four-row layout currently requires lineup direction along X.",set("direction"));
+ if(s.roomX<=0||s.roomY<=0)say("Room dimensions must be positive.",set("roomX"));
+ if(s.widthOutsideCutouts<0)say("Cutout widths exceed room depth.",set("cutoutWidth"));
+ if(cutN!==4||cutW!==2000)say("Cutout rule differs from requested default: 4 × 2000 mm.",set("cutoutCount"));
+ if(s.siteX>0&&s.roomX+s.freeEast+s.freeWest>s.siteX)say("Room + east/west reserved margins exceed allocated site X.",set("siteX"));
+ if(s.siteY>0&&s.roomY+s.freeNorth+s.freeSouth>s.siteY)say("Room + north/south reserved margins exceed allocated site Y.",set("siteY"));
  placements.forEach(p=>{
-  if(p.x<0||p.y<0||p.x+p.w>s.roomX||p.y+p.d>s.roomY)problems.push(p.id+": footprint extends outside room.");
-  if(LayoutRules.fixedRowOf(p.raw)>rowCount)problems.push(p.id+": set to row "+LayoutRules.fixedRowOf(p.raw)+", but only "+rowCount+" rows are configured. It is drawn in row "+rowCount+".");
-  if(+p.raw.gap<0)problems.push(p.id+": negative gap.");
+  if(p.x<0||p.y<0||p.x+p.w>s.roomX||p.y+p.d>s.roomY)say(p.id+": footprint extends outside room.",at(p.raw,"width"));
+  if(LayoutRules.fixedRowOf(p.raw)>rowCount)say(p.id+": set to row "+LayoutRules.fixedRowOf(p.raw)+", but only "+rowCount+" rows are configured. It is drawn in row "+rowCount+".",at(p.raw,"fixedRow"));
+  if(+p.raw.gap<0)say(p.id+": negative gap.",at(p.raw,"gap"));
   if((p.frontDir==="-y"&&p.row===rowCount)||(p.frontDir==="+y"&&p.row===1)){
    const clear=p.frontDir==="-y"?s.roomY-(p.y+p.d):p.y;
-   if(clear<s.minRearWall)problems.push(p.id+": rear-to-wall clearance "+Math.round(clear)+" mm below "+s.minRearWall+" mm.");
+   if(clear<s.minRearWall)say(p.id+": rear-to-wall clearance "+Math.round(clear)+" mm below "+s.minRearWall+" mm.",at(p.raw,"depth"),set("minRearWall"));
   }
  });
  for(let i=0;i<placements.length;i++)for(let j=i+1;j<placements.length;j++){
   const p=placements[i],q=placements[j];
-  if(p.floor===q.floor&&p.x<q.x+q.w-0.5&&p.x+p.w>q.x+0.5&&p.y<q.y+q.d-0.5&&p.y+p.d>q.y+0.5)problems.push("Panel overlap: "+p.id+" / "+q.id);
+  if(p.floor===q.floor&&p.x<q.x+q.w-0.5&&p.x+p.w>q.x+0.5&&p.y<q.y+q.d-0.5&&p.y+p.d>q.y+0.5)say("Panel overlap: "+p.id+" / "+q.id,at(p.raw,"width"),at(q.raw,"width"));
  }
- if(s.ahuRequired==="Yes"&&(!s.ahuX||!s.ahuY))problems.push("AHU area is required but dimensions are missing.");
- if(s.ahuRequired==="Yes"&&(s.ahuX+s.ahuClearance*2>s.roomX||s.ahuY+s.ahuClearance*2>s.roomY))problems.push("AHU area plus service clearance exceeds room dimensions.");
- state.openings.forEach(o=>{const wallLen=(o.wall==="North"||o.wall==="South")?s.roomX:s.roomY;if((+o.position||0)<0||(+o.width||0)<=0||(+o.position||0)+(+o.width||0)>wallLen)problems.push((o.id||"Opening")+": opening exceeds wall length.")});
- state.buses.forEach(b=>{if((+b.x||0)-(+b.width||0)/2<0||(+b.y||0)-(+b.depth||0)/2<0||(+b.x||0)+(+b.width||0)/2>s.roomX||(+b.y||0)+(+b.depth||0)/2>s.roomY)problems.push((b.id||"Bus duct")+": footprint extends outside room.");if(+b.top<=+b.bottom)problems.push((b.id||"Bus duct")+": top elevation must exceed bottom elevation.")});
+ if(s.ahuRequired==="Yes"&&(!s.ahuX||!s.ahuY))say("AHU area is required but dimensions are missing.",set(s.ahuX?"ahuY":"ahuX"));
+ if(s.ahuRequired==="Yes"&&(s.ahuX+s.ahuClearance*2>s.roomX||s.ahuY+s.ahuClearance*2>s.roomY))say("AHU area plus service clearance exceeds room dimensions.",set("ahuX"));
+ state.openings.forEach((o,i)=>{const wallLen=(o.wall==="North"||o.wall==="South")?s.roomX:s.roomY;if((+o.position||0)<0||(+o.width||0)<=0||(+o.position||0)+(+o.width||0)>wallLen)say((o.id||"Opening")+": opening exceeds wall length.",row("opening",i,"position"))});
+ state.buses.forEach((b,i)=>{if((+b.x||0)-(+b.width||0)/2<0||(+b.y||0)-(+b.depth||0)/2<0||(+b.x||0)+(+b.width||0)/2>s.roomX||(+b.y||0)+(+b.depth||0)/2>s.roomY)say((b.id||"Bus duct")+": footprint extends outside room.",row("bus",i,"x"));if(+b.top<=+b.bottom)say((b.id||"Bus duct")+": top elevation must exceed bottom elevation.",row("bus",i,"top"))});
  const on3=placements.filter(p=>p.floor===3).length,on1=placements.length-on3;
- if(on3&&s.floorLevels==="G + 1")problems.push(on3+" panel(s) are assigned to Floor 3, but the building is G+1.");
- else if(on3&&s.panelFloor==="1 only")problems.push(on3+" panel(s) are assigned to Floor 3, but the panel floor selection is Floor 1 only.");
- if(on1&&s.panelFloor==="3 only")problems.push(on1+" panel(s) are assigned to Floor 1, but the panel floor selection is Floor 3 only.");
- const feed=LayoutRules.feeders(s,{placements},state.transformers||[]);problems.push(...transformerIssues(s,feed));
+ if(on3&&s.floorLevels==="G + 1")say(on3+" panel(s) are assigned to Floor 3, but the building is G+1.",set("floorLevels"));
+ else if(on3&&s.panelFloor==="1 only")say(on3+" panel(s) are assigned to Floor 3, but the panel floor selection is Floor 1 only.",set("panelFloor"));
+ if(on1&&s.panelFloor==="3 only")say(on1+" panel(s) are assigned to Floor 1, but the panel floor selection is Floor 3 only.",set("panelFloor"));
+ const feed=LayoutRules.feeders(s,{placements},state.transformers||[]);transformerIssues(s,feed,say);
  const heightIssues=Layout3D.checkHeights({s,placements,openings:state.openings,buses:state.buses,feed});
- window.currentHeightIssues=heightIssues;heightIssues.forEach(h=>problems.push(h.msg));
+ window.currentHeightIssues=heightIssues;heightIssues.forEach(h=>say(h.msg,...targetsOfIds(h.ids).map(t=>/height|does not fit|below the ceiling/.test(h.msg)&&t.kind==="panel"?{...t,k:"height"}:t)));issueLinks=links;
  const hs=$("heightStatus");hs.className="status"+(heightIssues.length?" error":"");hs.textContent=heightIssues.length?heightIssues.length+" height/clash issue(s): "+heightIssues.slice(0,4).map(h=>h.msg).join(" · ")+(heightIssues.length>4?" · +"+(heightIssues.length-4)+" more in Input issues":""):"No height or clash issues found for the heights entered.";
- const all=[...new Set([...problems,...extraProblems])];
+ const all=[...new Set(problems)];
  window.currentLayoutIssues=all;
  $("issues").textContent=all.length;
  $("validation").className="status "+(all.length?"warning":"");
@@ -187,32 +189,6 @@ function updateStats(extraProblems=[]){
  return all;
 }
 let previewZoom=1,previewPanX=0,previewPanY=0,previewDrag=null;
-function applyPreviewZoom(){
- const svg=$("preview"),w=1000/previewZoom,h=650/previewZoom;
- const x=(1000-w)/2+previewPanX,y=(650-h)/2+previewPanY;
- svg.setAttribute("viewBox",x+" "+y+" "+w+" "+h);
- const label=$("zoomReadout");if(label)label.textContent=Math.round(previewZoom*100)+"%";
-}
-function zoomPreviewAt(factor,clientX,clientY){
- const svg=$("preview"),r=svg.getBoundingClientRect(),oldW=1000/previewZoom,oldH=650/previewZoom;
- const oldX=(1000-oldW)/2+previewPanX,oldY=(650-oldH)/2+previewPanY;
- const rx=clientX==null?0.5:Math.max(0,Math.min(1,(clientX-r.left)/Math.max(1,r.width)));
- const ry=clientY==null?0.5:Math.max(0,Math.min(1,(clientY-r.top)/Math.max(1,r.height)));
- const anchorX=oldX+rx*oldW,anchorY=oldY+ry*oldH;
- previewZoom=Math.max(0.5,Math.min(8,previewZoom*factor));
- const newW=1000/previewZoom,newH=650/previewZoom;
- previewPanX=anchorX-rx*newW-(1000-newW)/2;
- previewPanY=anchorY-ry*newH-(650-newH)/2;
- applyPreviewZoom();
-}
-function bindDrawingViewer(){
- const svg=$("preview");if(!svg||svg.dataset.viewerBound==="1")return;svg.dataset.viewerBound="1";
- svg.addEventListener("wheel",e=>{e.preventDefault();zoomPreviewAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
- svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;previewDrag={x:e.clientX,y:e.clientY,panX:previewPanX,panY:previewPanY};svg.style.cursor="grabbing";svg.setPointerCapture?.(e.pointerId)});
- svg.addEventListener("pointermove",e=>{if(!previewDrag)return;const r=svg.getBoundingClientRect();previewPanX=previewDrag.panX-(e.clientX-previewDrag.x)*(1000/previewZoom)/Math.max(1,r.width);previewPanY=previewDrag.panY-(e.clientY-previewDrag.y)*(650/previewZoom)/Math.max(1,r.height);applyPreviewZoom()});
- const stop=e=>{previewDrag=null;svg.style.cursor="grab";if(e&&svg.hasPointerCapture?.(e.pointerId))svg.releasePointerCapture(e.pointerId)};
- svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);svg.addEventListener("lostpointercapture",()=>{previewDrag=null;svg.style.cursor="grab"});
-}
 function pdfFloorPage(s,geom,floor,feed=txFeed(s,geom)){
  const placements=geom.placements.filter(p=>p.floor===floor),lane=geom.lane,cutN=geom.cutN,cutW=geom.cutW,rowCount=geom.rowCount;
  const PW=1190.551,PH=841.89,margin=26,topSpace=66,bottomSpace=235;
@@ -328,8 +304,13 @@ function zoomPreviewAt(factor,clientX,clientY){
 }
 function bindDrawingViewer(){
  const svg=$("preview");if(!svg||svg.dataset.viewerBound==="1")return;svg.dataset.viewerBound="1";
+ // Two fingers zoom and move the plan. A panel drag that the first finger started is dropped in plan-tools.js.
+ const touch=new Map(),mid=()=>{const [a,b]=[...touch.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};let pinch=null;
+ document.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"||wallExitMode||!svg.contains(e.target))return;touch.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touch.size===2){previewDrag=null;pinch=mid()}},true);
+ document.addEventListener("pointermove",e=>{if(!touch.has(e.pointerId))return;touch.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinch||touch.size!==2)return;const m=mid(),r=svg.getBoundingClientRect();previewDrag=null;zoomPreviewAt(m.d/Math.max(1,pinch.d),m.x,m.y);previewPanX-=(m.x-pinch.x)*(1000/previewZoom)/Math.max(1,r.width);previewPanY-=(m.y-pinch.y)*(650/previewZoom)/Math.max(1,r.height);applyPreviewZoom();pinch=m},true);
+ ["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,e=>{touch.delete(e.pointerId);if(touch.size<2)pinch=null},true));
  svg.addEventListener("wheel",e=>{e.preventDefault();zoomPreviewAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
- svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;previewDrag={x:e.clientX,y:e.clientY,panX:previewPanX,panY:previewPanY};svg.style.cursor="grabbing";svg.setPointerCapture?.(e.pointerId)});
+ svg.addEventListener("pointerdown",e=>{if(e.button!==0||!e.isPrimary)return;previewDrag={x:e.clientX,y:e.clientY,panX:previewPanX,panY:previewPanY};svg.style.cursor="grabbing";svg.setPointerCapture?.(e.pointerId)});
  svg.addEventListener("pointermove",e=>{if(!previewDrag)return;const r=svg.getBoundingClientRect();previewPanX=previewDrag.panX-(e.clientX-previewDrag.x)*(1000/previewZoom)/Math.max(1,r.width);previewPanY=previewDrag.panY-(e.clientY-previewDrag.y)*(650/previewZoom)/Math.max(1,r.height);applyPreviewZoom()});
  const stop=e=>{previewDrag=null;svg.style.cursor="grab";if(e&&svg.hasPointerCapture?.(e.pointerId))svg.releasePointerCapture(e.pointerId)};
  svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);svg.addEventListener("lostpointercapture",()=>{previewDrag=null;svg.style.cursor="grab"});
@@ -421,13 +402,12 @@ function renderPreview(){
  const picked=new Set(planSel?.id?moveSet(planSel.id).map(p=>p.id):[]),badIds=new Set((window.currentHeightIssues||[]).flatMap(h=>h.ids)),below=oy+rh+ext.S*scale+18;
  const colorMap=categoryColorMap(s);
  const rect=(x,y,w,h,fill,stroke,sw=1,dash="")=>'<rect x="'+sx(x)+'" y="'+sy(y+h)+'" width="'+Math.max(.5,w*scale)+'" height="'+Math.max(.5,h*scale)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
- const {placements,lane,cutN,cutW,rowCount}=geom,z=[],problems=[];
+ const {placements,lane,cutN,cutW,rowCount}=geom,z=[];
  z.push('<rect x="'+ox+'" y="'+oy+'" width="'+rw+'" height="'+rh+'" fill="#fff" stroke="#34485c" stroke-width="3"/>');
  z.push('<text x="'+(ox+9)+'" y="'+(oy+17)+'" font-size="12" fill="#34485c">'+esc(s.projectName)+' — '+rowCount+' ROW PLAN</text>');
  for(let i=0;i<cutN;i++){const y=2000+i*(lane+cutW);z.push(rect(0,y,s.roomX,cutW,"#f5e8d8","#c7a37b",1,"5 3"));z.push('<text x="'+(sx(s.roomX)-4)+'" y="'+sy(y+cutW/2)+'" font-size="8" fill="#8a6530" text-anchor="end" dominant-baseline="middle">CUTOUT '+(i+1)+'</text>');}
  const drawPanels=(floor,z)=>placements.filter(p=>p.floor===floor).forEach(p=>{
   const out=p.x<0||p.y<0||p.x+p.w>s.roomX||p.y+p.d>s.roomY;
-  if(out)problems.push(p.id+" footprint outside room");
   const col=colorMap.get(p.type),on=picked.has(p.id);z.push('<g data-panel="'+state.panels.indexOf(p.raw)+'" style="cursor:move"><title>'+esc(p.id+" · "+p.type+" · row "+p.row)+'</title>'+rect(p.x,p.y,p.w,p.d,out?"#f8dada":PanelColors.tint(col),on?"#1d5c9c":out?"#bd4545":col,on?2.5:1.5));const fy=sy(p.frontDir==="+y"?p.y+p.d:p.y);z.push('<path d="M'+sx(p.x)+' '+fy+'H'+sx(p.x+p.w)+'" stroke="#17324d" stroke-width="2.5"/>');
   z.push('</g>');names[floor].push(svgLabel(p.id,sx(p.x+p.w/2),sy(p.y+p.d/2),p.w*scale,p.d*scale,"#17324d").replace("<text",'<text class="planlabel"'));
  });
@@ -439,7 +419,7 @@ function renderPreview(){
   if(["North-east","North-west","South-east","South-west"].includes(s.ahuLocation)){z.push(rect(x,y,w,h,"#eee8f8","#8979ae",1.5));z.push('<text x="'+sx(x+w/2)+'" y="'+sy(y+h/2)+'" font-size="11" fill="#60527d" text-anchor="middle" dominant-baseline="middle">AHU · '+esc(s.ahuLevel)+'</text>');}
  }
  state.openings.forEach(o=>{const p=+o.position||0,w=+o.width||0;if(o.wall==="South"||o.wall==="North"){const y=o.wall==="South"?0:s.roomY;z.push(rect(p,y-30,w,60,"#f4c98d","#c77a23",1))}else{const y=p,x=o.wall==="West"?0:s.roomX;z.push(rect(x-30,y,60,w,"#f4c98d","#c77a23",1))}});
- state.buses.forEach(b=>{const x=+b.x||0,y=+b.y||0,w=+b.width||0,d=+b.depth||0,inside=x-w/2>=0&&y-d/2>=0&&x+w/2<=s.roomX&&y+d/2<=s.roomY;z.push('<g pointer-events="none">'+rect(x-w/2,y-d/2,w,d,inside?"#f8d7a3":"#f3bcbc",inside?"#ad6200":"#bd4545",1.5));z.push('<text class="planlabel" x="'+sx(x)+'" y="'+(sy(y-d/2)+10)+'" font-size="9" font-weight="600" text-anchor="middle" fill="#7b4200">'+esc(b.id)+'</text></g>');if(!inside)problems.push((b.id||"Bus duct")+" footprint outside room")});
+ state.buses.forEach(b=>{const x=+b.x||0,y=+b.y||0,w=+b.width||0,d=+b.depth||0,inside=x-w/2>=0&&y-d/2>=0&&x+w/2<=s.roomX&&y+d/2<=s.roomY;z.push('<g pointer-events="none">'+rect(x-w/2,y-d/2,w,d,inside?"#f8d7a3":"#f3bcbc",inside?"#ad6200":"#bd4545",1.5));z.push('<text class="planlabel" x="'+sx(x)+'" y="'+(sy(y-d/2)+10)+'" font-size="9" font-weight="600" text-anchor="middle" fill="#7b4200">'+esc(b.id)+'</text></g>')});
  z.push(planTransformers(view,feed,1,badIds,names[1]));
  (state.wallExits||[]).forEach(ex=>{const x=+ex.x||0,y=+ex.y||0,sel=ex.id===selectedWallExitId;let px=sx(x),py=sy(y);z.push('<circle data-wall-exit="'+esc(ex.id)+'" cx="'+px+'" cy="'+py+'" r="'+(sel?8:6)+'" fill="'+(sel?"#c62828":"#d97706")+'" stroke="'+(sel?"#7f0000":"#713f12")+'" stroke-width="2" style="cursor:pointer"/>');z.push('<text x="'+(px+9)+'" y="'+(py-8)+'" font-size="11" font-weight="700" fill="#7f3b00">'+esc(ex.id)+'</text>')});
  z.push('<text x="'+(ox+rw/2)+'" y="'+below+'" font-size="11" text-anchor="middle" fill="#34485c">Room X = '+s.roomX+' mm · Y = '+s.roomY+' mm</text>');
@@ -461,7 +441,7 @@ function renderPreview(){
  bindDrawingViewer();
  bindWallExitTool();
  applyPreviewZoom();
- updateStats(problems);
+ updateStats();
  renderCategoryTable(s,placements);
  view3d.refresh();
 }
@@ -522,11 +502,11 @@ function startEdit(){
  $("editBar").classList.add("on");$("editStart").hidden=true;$("editSave").hidden=$("editCancel").hidden=false;$("editStatus").textContent="Editing "+(substationData[i].name||"substation");
 }
 function finishEdit(msg){editSession=null;$("editBar").classList.remove("on");$("editStart").hidden=false;$("editSave").hidden=$("editCancel").hidden=true;$("editStatus").textContent=msg}
-$("editStart").addEventListener("click",()=>{startEdit();document.querySelector(".tabpane:not(.hidden) .field input:not([readonly]),.tabpane:not(.hidden) td input:not([type=color])")?.focus()});
+$("editStart").addEventListener("click",()=>{startEdit();document.querySelector(".tabpane:not(.hidden) .field input:not([readonly]),.tabpane:not(.hidden) td input:not([type=color]):not([type=checkbox])")?.focus()});
 $("editSave").addEventListener("click",()=>{storeSettings();finishEdit("Saved at "+new Date().toLocaleTimeString()+".");persist()});
 $("editCancel").addEventListener("click",()=>{const {i,before}=editSession;substationData[i]=JSON.parse(before);loadSubstationLayout(i);finishEdit("Changes cancelled.");renderSubstations();renderSubstationTabs();storeSettings();persist();openEdit3d()});
 const EDIT_AREAS="#panels,#room,#openings,#transformers,#busducts,#categoryTable,#rowFrontTable,#view3d .split";
-document.addEventListener("focusin",e=>{if(e.target.matches("input,select")&&e.target.closest(EDIT_AREAS)&&!["substationCount","activeSubstation","plantName"].includes(e.target.id))startEdit()});
+document.addEventListener("focusin",e=>{if(e.target.matches("input:not(.rowpick):not(.pickall),select")&&!e.target.closest(".tools")&&e.target.closest(EDIT_AREAS)&&!["substationCount","activeSubstation","plantName"].includes(e.target.id))startEdit()});
 document.addEventListener("click",e=>{if(e.target.closest("[data-remove],[data-del],#addPanel,#addOpening,#addBus,[data-tx-del],#addTransformer,#suggestTransformers,#regeneratePanelTags"))startEdit()},true);
 const view3d=Layout3D.create($("stage3d"),$("note3d"),()=>{const s=readSettings(),geom=calculatePlacements(s);return {s,geom,placements:geom.placements,openings:state.openings,buses:state.buses,feed:txFeed(s,geom),colors:categoryColorMap(s),bad:new Set((window.currentHeightIssues||[]).flatMap(h=>h.ids)),show:Object.fromEntries(["walls","cellar","tx","bus","labels","dims","all"].map(k=>[k,$("show3d-"+k).checked]).concat([["floor",s.floorLevels==="G + 1"?1:Number($("show3d-floor").value)]]))}},openEdit3d);
 document.querySelectorAll("[data-nav3d]").forEach(b=>b.addEventListener("click",()=>({in:()=>view3d.zoom(.7),out:()=>view3d.zoom(1/.7),left:()=>view3d.turn(Math.PI/8,0),right:()=>view3d.turn(-Math.PI/8,0),up:()=>view3d.turn(0,-.15),down:()=>view3d.turn(0,.15)})[b.dataset.nav3d]()));

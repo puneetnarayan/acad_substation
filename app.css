@@ -33,6 +33,12 @@ details.compact-details{margin-top:9px}details.compact-details summary{color:var
 th{position:sticky;top:0;z-index:2;background:var(--head);text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line)}td{padding:4px 8px;border-bottom:1px solid var(--line2)}tbody tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--hover)}
 td input,td select{width:100%;min-width:76px}td input[type=number]{min-width:74px;text-align:right}td input[type=color]{width:38px;min-width:38px;height:26px;min-height:0;padding:2px}td .btn{padding:1px 8px;min-height:26px}
 
+/* Search, filter and bulk edit bar above a table */
+.tools{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;margin-bottom:9px;min-height:32px}.tools .hint{margin:0}.tools input:not([type=checkbox]),.tools select{border:1px solid var(--field);background:var(--card);border-radius:6px;padding:3px 8px;min-height:30px;max-width:180px}.tools input[type=search]{width:180px}.bulk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:auto}.bulk input:not([type=checkbox]),.bulk select{width:140px}
+@media(max-width:1580px){.tools:has(.bulk:not([hidden])) :is(select[data-f],.toggle3d,[data-bulk=show]){display:none}.tools:has(.bulk:not([hidden])) input[type=search]{width:130px}.bulk input:not([type=checkbox]),.bulk select{width:122px}}
+tr.has-issue td:first-child{box-shadow:inset 3px 0 var(--warn)}@keyframes flash{0%,60%{outline-color:var(--acc);background-color:var(--accsoft)}100%{outline-color:transparent}}.flash{outline:3px solid transparent;outline-offset:-1px;animation:flash 2.6s}
+@media(pointer:coarse){.btn,td .btn,.tools select,.tools input:not([type=checkbox]),.field input,.field select,td input:not([type=checkbox]):not([type=color]),td select{min-height:36px}.field input,.field select,td input,td select,.tools input,.tools select,td[contenteditable]{font-size:16px}input[type=checkbox]{width:20px;height:20px}}
+
 /* Messages and questions, in place of browser pop-ups */
 #toasts{position:fixed;right:16px;bottom:16px;z-index:10001;display:grid;gap:8px;width:min(400px,calc(100vw - 32px))}
 .toast{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;box-shadow:var(--shadow);padding:9px 8px 9px 12px}.toast div{flex:1;white-space:pre-line;overflow-wrap:anywhere}.toast.bad{border-left-color:var(--bad)}.toast button{border:0;background:none;padding:0 6px;font-size:16px;line-height:1.2;color:var(--mute)}

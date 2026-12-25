@@ -57,18 +57,17 @@ async function suggestTransformersAgain(){
  state.transformers=list;state.txPlaceholder=true;persist();
 }
 /* Input issues for transformers. Ceiling and clash checks are in Layout3D.checkHeights. */
-function transformerIssues(s,feed){
- const out=[],apart=Math.max(0,+s.transformerGap||0),seen=new Set(),margin={South:s.freeSouth,North:s.freeNorth,East:s.freeEast,West:s.freeWest},reach={},ext=LayoutRules.extent(s,feed);
- if(state.txPlaceholder)out.push(feed.length+" transformer(s) were added with placeholder sizes. Enter the real quantity and dimensions on the Transformers page.");
+function transformerIssues(s,feed,say){
+ const tx=(f,k)=>({kind:"tx",i:f.index,k}),apart=Math.max(0,+s.transformerGap||0),seen=new Set(),margin={South:s.freeSouth,North:s.freeNorth,East:s.freeEast,West:s.freeWest},reach={},ext=LayoutRules.extent(s,feed);
+ if(state.txPlaceholder)say(feed.length+" transformer(s) were added with placeholder sizes. Enter the real quantity and dimensions on the Transformers page.",{kind:"tx",i:-1});
  feed.forEach((f,i)=>{
-  if(seen.has(f.id))out.push("Duplicate transformer ID: "+f.id);seen.add(f.id);
-  if(!f.w||!f.d||!f.h)out.push(f.id+": transformer dimensions must be positive.");
-  if(f.raw.feeds&&!f.target)out.push(f.id+": feeds "+f.raw.feeds+", which is not drawn in this substation.");
-  if(f.target&&!f.duct)out.push(f.id+": bus duct width and height must be positive.");
-  feed.slice(i+1).forEach(o=>{const dx=Math.max(o.x-f.x-f.pw,f.x-o.x-o.pw),dy=Math.max(o.y-f.y-f.pd,f.y-o.y-o.pd),gap=Math.max(dx,dy);if(gap<apart-1)out.push(f.id+" and "+o.id+(gap<0?" overlap.":": only "+Math.round(gap)+" mm apart; "+apart+" mm required."))});
+  if(seen.has(f.id))say("Duplicate transformer ID: "+f.id,tx(f,"id"));seen.add(f.id);
+  if(!f.w||!f.d||!f.h)say(f.id+": transformer dimensions must be positive.",tx(f,!f.w?"width":!f.d?"depth":"height"));
+  if(f.raw.feeds&&!f.target)say(f.id+": feeds "+f.raw.feeds+", which is not drawn in this substation.",tx(f,"feeds"));
+  if(f.target&&!f.duct)say(f.id+": bus duct width and height must be positive.",tx(f,"ductWidth"));
+  feed.slice(i+1).forEach(o=>{const dx=Math.max(o.x-f.x-f.pw,f.x-o.x-o.pw),dy=Math.max(o.y-f.y-f.pd,f.y-o.y-o.pd),gap=Math.max(dx,dy);if(gap<apart-1)say(f.id+" and "+o.id+(gap<0?" overlap.":": only "+Math.round(gap)+" mm apart; "+apart+" mm required."),tx(f,"position"),tx(o,"position"))});
  });
- [["South","S"],["North","N"],["East","E"],["West","W"]].forEach(([k,e])=>{if(ext[e]>margin[k]+1)out.push("Transformers on the "+k+" side need "+Math.round(ext[e])+" mm outside the wall; the reserved free margin is "+margin[k]+" mm.")});
- return out;
+ [["South","S"],["North","N"],["East","E"],["West","W"]].forEach(([k,e])=>{if(ext[e]>margin[k]+1)say("Transformers on the "+k+" side need "+Math.round(ext[e])+" mm outside the wall; the reserved free margin is "+margin[k]+" mm.",{setting:"free"+k})});
 }
 
 /* Plan scale and position. Shared by both plans and the cable exit tool, and makes room for the transformers. */
@@ -90,7 +89,7 @@ function planTransformers(v,feed,floor,bad,names=[]){
   if(f.duct&&f.floor===floor){const o=f.opening,at=f.side==="North"?s.roomY:f.side==="East"?s.roomX:0,box=f.ns?[o.position,at-150,o.width,300]:[at-150,o.position,300,o.width];
    z.push('<g pointer-events="none"><path d="M'+f.duct.outline.map(p=>sx(p[0])+" "+sy(p[1])).join("L")+'Z" fill="#f0b45a" fill-opacity=".5" stroke="'+(red?"#c62828":"#ad6200")+'" stroke-width="1"/><rect data-duct-opening="'+esc(o.id)+'" x="'+sx(box[0])+'" y="'+sy(box[1]+box[3])+'" width="'+box[2]*scale+'" height="'+box[3]*scale+'" fill="#fff" stroke="#c77a23" stroke-width="1.5"/></g>')}
   if(!f.target||f.floor===floor){const p=f.target,out=5.5/scale,[x,y]=p?(f.ns?[f.mid[0],f.side==="South"?p.y-out:p.y+p.d+out]:[f.side==="West"?p.x-out:p.x+p.w+out,f.mid[1]]):f.ns?[f.cx,f.side==="South"?f.y+f.pd:f.y]:[f.side==="West"?f.x+f.pw:f.x,f.cy];
-   grips.push('<circle data-duct="'+f.index+'" cx="'+sx(x)+'" cy="'+sy(y)+'" r="4" fill="'+(f.target?"#1d5c9c":"#fff")+'" stroke="'+(f.target?"#fff":"#1d5c9c")+'" stroke-width="1.3" style="cursor:crosshair"><title>'+esc(f.target?f.id+" bus duct to "+f.target.id+". Drag this end to another panel.":"Drag to a panel to add the bus duct from "+f.id+".")+'</title></circle>')}
+   grips.push('<circle data-duct="'+f.index+'" cx="'+sx(x)+'" cy="'+sy(y)+'" r="4" fill="'+(f.target?"#1d5c9c":"#fff")+'" stroke="'+(f.target?"#fff":"#1d5c9c")+'" stroke-width="1.3" style="cursor:crosshair"><title>'+esc(f.target?f.id+" bus duct to "+f.target.id+". Drag this end to another panel.":"Drag to a panel to add the bus duct from "+f.id+".")+'</title></circle><circle class="touchgrip" data-duct="'+f.index+'" cx="'+sx(x)+'" cy="'+sy(y)+'" r="14" fill="transparent"/>')}
   const on=planSel?.tx===f.index;
   z.push('<g data-tx-plan="'+f.index+'" style="cursor:move"><title>'+esc(f.id+(f.raw.rating?" · "+f.raw.rating:"")+(f.target?" · bus duct to "+f.target.id:" · no bus duct"))+'</title><rect x="'+sx(f.x)+'" y="'+sy(f.y+f.pd)+'" width="'+f.pw*scale+'" height="'+f.pd*scale+'" fill="#dcebe0" stroke="'+(on?"#1d5c9c":red?"#c62828":"#3d5a47")+'" stroke-width="'+(on?3:1.5)+'"/>'+svgLabel(f.id,sx(f.cx),sy(f.cy),f.pw*scale,f.pd*scale,"#22402d",11)+'</g>');
  });
@@ -263,7 +262,7 @@ function bindMoveTool(){
   moving=true;try{persist()}finally{moving=false}finishMove({ok:true,msg:tx.id+" moved to the "+tx.side+" side."});
  };
  ["preview","previewFloor3"].forEach(id=>$(id).addEventListener("pointerdown",e=>{
-  if(e.button!==0||wallExitMode||PUBLISHED_VIEW)return;const g=e.target.closest("[data-duct],[data-panel],[data-tx-plan]");if(!g)return;
+  if(e.button!==0||wallExitMode||PUBLISHED_VIEW)return;if(!e.isPrimary){if(d)stop();return}const g=e.target.closest("[data-duct],[data-panel],[data-tx-plan]");if(!g)return;
   e.preventDefault();e.stopImmediatePropagation();
   const s=readSettings(),geom=calculatePlacements(s),v=planView(s,txFeed(s,geom)),svg=$(id),px=svg.getScreenCTM().a;d={x:e.clientX,y:e.clientY,v,geom,here:Number($("activeSubstation").value)||0};
   if(g.dataset.duct!==undefined){const feed=txFeed(s,geom),f=feed[+g.dataset.duct];planSel={tx:f.index};Object.assign(d,{duct:f,feed,name:f.id,pw:14,ph:12,gx:7})}

@@ -29,6 +29,7 @@ function sendCablePage(){const v=PAGE_VIEWS[currentPage][currentView];if(v.page)
 function pageFromHash(){const [k,v]=location.hash.slice(1).split("/");return PAGE_VIEWS[k]?[k,v]:null}
 
 /* Undo and redo. Each step is a copy of all substations, described by comparing it with the one before. */
+const smallScreen=matchMedia("(max-width:900px)"),closeSmallMenu=()=>{document.body.classList.remove("menuopen")};
 const steps=[];let stepAt=-1,stepTimer=null,stepSilent=false,stepNote="";const MAX_STEPS=60;
 const settingLabel=k=>({categoryColors:"category colour",categoryHeights:"category height",rowFronts:"row front",projectName:"name",buildingConfig:"building configuration"})[k]||document.getElementById(k)?.closest(".field")?.querySelector("label")?.textContent.replace(/ \(mm\)$/,"")||k;
 function describeStep(a,b){
@@ -72,8 +73,8 @@ function showSteps(){
 }
 
 function renderOverview(){
- const issues=window.currentLayoutIssues||[],list=issues.length?issues.map(m=>'<div class="rowline issue-item">'+icon("issues")+'<div>'+esc(m)+'</div></div>').join(""):'<div class="rowline"><div>No input issues found. Check the engineering clearances before issuing the drawing.</div></div>';
- $("issuesList").innerHTML=list;$("dashIssues").innerHTML=issues.slice(0,8).length<issues.length?issues.slice(0,8).map(m=>'<div class="rowline">'+icon("issues")+'<div>'+esc(m)+'</div></div>').join("")+'<div class="rowline"><button class="btn" type="button" data-go="issuesPage">Show all '+issues.length+' issues</button></div>':list;
+ const issues=window.currentLayoutIssues||[],list=issues.length?issueRows(issues):'<div class="rowline"><div>No input issues found. Check the engineering clearances before issuing the drawing.</div></div>';
+ $("issuesList").innerHTML=list;$("dashIssues").innerHTML=issues.slice(0,8).length<issues.length?issueRows(issues.slice(0,8))+'<div class="rowline"><button class="btn" type="button" data-go="issuesPage">Show all '+issues.length+' issues</button></div>':list;
  const n=document.querySelector('.side-btn[data-side-tab="issuesPage"] .n');n.textContent=issues.length;n.hidden=!issues.length;
  const count=new Map(),colors=categoryColorMap(readSettings());state.panels.forEach(p=>{const t=PanelColors.typeName(p.type);count.set(t,(count.get(t)||0)+1)});
  $("dashCategories").innerHTML=count.size?'<table><tbody>'+[...count].map(([t,c])=>'<tr><td><span class="sw" style="background:'+colors.get(t)+'"></span>'+esc(t)+'</td><td class="r">'+c+'</td></tr>').join("")+'</tbody></table>':'<div class="rowline"><div>No panels yet. Add them on the Panels page, or import a file.</div></div>';
@@ -82,19 +83,20 @@ function renderOverview(){
 // Names for screen readers: a table field is called by its column and row.
 function labelFields(){
  document.querySelectorAll(".field").forEach(f=>{const l=f.querySelector("label"),e=f.querySelector("input,select");if(l&&e?.id&&!l.htmlFor)l.htmlFor=e.id});
- ["panelTable","openingTable","busTable","transformerTable"].forEach(id=>{const heads=[...$(id).querySelectorAll("th")].map(t=>t.textContent);$(id).querySelectorAll("tbody tr").forEach(r=>{const name=r.querySelector("input")?.value||"";[...r.cells].forEach((c,i)=>{const e=c.firstElementChild;if(e&&!e.hasAttribute("aria-label"))e.setAttribute("aria-label",(heads[i]||"Remove")+" "+name)})})});
+ ["panelTable","openingTable","busTable","transformerTable"].forEach(id=>{const heads=[...$(id).querySelectorAll("th")].map(t=>t.textContent);$(id).querySelectorAll("tbody tr").forEach(r=>{const name=r.querySelector("[data-k]")?.value||"";[...r.cells].forEach((c,i)=>{const e=c.querySelector("[data-k],button");if(e&&!e.hasAttribute("aria-label"))e.setAttribute("aria-label",(heads[i]||"Remove")+" "+name)})})});
 }
 function initShell(){
+ initTables();
  $("nav").innerHTML=MENU.map(([name,items])=>'<h2>'+name+'</h2>'+items.map(([k,label,ic])=>'<button type="button" class="side-btn" data-side-tab="'+k+'" title="'+esc(label)+'">'+icon(ic)+'<span class="side-label">'+esc(label)+'</span>'+(k==="issuesPage"?'<span class="n" hidden></span>':"")+'</button>').join("")).join("");
- $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-side-tab]");if(b)showPage(b.dataset.sideTab)});$("help").onclick=()=>showPage("instructions");
+ $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-side-tab]");if(b){closeSmallMenu();showPage(b.dataset.sideTab)}});document.addEventListener("pointerdown",e=>{if(!e.target.closest("#sidebar"))closeSmallMenu()});$("help").onclick=()=>showPage("instructions");
  $("subTabs").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)showPage(currentPage,Number(b.dataset.view))});
- let narrow=false;try{narrow=localStorage.getItem("puneetCadMenu")==="narrow"}catch(e){}document.body.classList.toggle("narrow",narrow);$("hamburger").onclick=()=>{const n=document.body.classList.toggle("narrow");$("hamburger").setAttribute("aria-expanded",String(!n));try{localStorage.setItem("puneetCadMenu",n?"narrow":"wide")}catch(e){}view3d.refresh()};
+ let narrow=false;try{narrow=localStorage.getItem("puneetCadMenu")==="narrow"}catch(e){}document.body.classList.toggle("narrow",narrow);$("hamburger").onclick=()=>{if(smallScreen.matches){$("hamburger").setAttribute("aria-expanded",String(document.body.classList.toggle("menuopen")));return}const n=document.body.classList.toggle("narrow");$("hamburger").setAttribute("aria-expanded",String(!n));try{localStorage.setItem("puneetCadMenu",n?"narrow":"wide")}catch(e){}view3d.refresh()};
  $("theme").onclick=toggleTheme;
  const closeMenus=()=>document.querySelectorAll(".menu>div").forEach(d=>{d.hidden=true;d.previousElementSibling.setAttribute("aria-expanded","false")});
  document.addEventListener("click",e=>{const m=e.target.closest("[data-menu]"),was=m&&!$(m.dataset.menu).hidden;closeMenus();if(m&&!was){$(m.dataset.menu).hidden=false;m.setAttribute("aria-expanded","true")}
   const go=e.target.closest("[data-go]"),as=e.target.closest("[data-press]"),st=e.target.closest("[data-step]");if(go)showPage(go.dataset.go);if(as)$(as.dataset.press).click();if(st)goToStep(Number(st.dataset.step))});
  document.addEventListener("keydown",e=>{
-  if(e.key==="Escape")closeMenus();if(!(e.ctrlKey||e.metaKey)||e.altKey||e.target.closest?.("input:not([type=checkbox]):not([type=color]),textarea,[contenteditable=true]"))return;
+  if(e.key==="Escape"){closeMenus();closeSmallMenu()}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.target.closest?.("input:not([type=checkbox]):not([type=color]),textarea,[contenteditable=true]"))return;
   const k=e.key.toLowerCase();if(k==="z"||k==="y"){e.preventDefault();goToStep(stepAt+(k==="y"||e.shiftKey?1:-1))}});
  $("undo").onclick=()=>goToStep(stepAt-1);$("redo").onclick=()=>goToStep(stepAt+1);
  window.addEventListener("popstate",()=>{const p=pageFromHash();if(p)showPage(...p)});
@@ -102,8 +104,9 @@ function initShell(){
  const save=saveSubstations,stats=updateStats,sw=switchSubstation;
  saveSubstations=()=>{save();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
  switchSubstation=i=>{if(stepTimer)recordStep();sw(i);stepSilent=true;recordStep()};
- updateStats=(...a)=>{stats(...a);renderOverview();labelFields()};
+ updateStats=(...a)=>{stats(...a);labelFields();decorateTables();renderOverview()};
 }
 function startShell(){
+ window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="PUNEET_CAD_OPEN")return;for(const k in PAGE_VIEWS){const i=PAGE_VIEWS[k].findIndex(v=>v.page===e.data.page);if(i>=0)return showPage(k,i)}});
  if(PUBLISHED_VIEW)document.body.classList.add("embed");else{const f=$("cableSchedulingFrame");f.addEventListener("load",sendCablePage);f.src="cable-scheduling.html"}
  if(!PUBLISHED_VIEW){saveCurrentLayout();recordStep()}showPage(...(pageFromHash()||["previewTab"]))}
