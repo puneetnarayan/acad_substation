@@ -1,6 +1,6 @@
 /* Transformer schedule, plan view helpers and moving panels on the plan. Loaded before the main script of
    index.html and uses its globals (state, substationData, persist, ...) only when called. Dimensions in mm. */
-const TX_FIELDS=[["id","Transformer ID","text"],["rating","Type / rating","text"],["side","Side of building","side"],["feeds","Bus duct to panel","feeds"],["position","Centre along wall (blank = automatic)","number"],["distance","Distance from wall","number"],["width","Width along wall","number"],["depth","Depth","number"],["height","Height","number"],["ductWidth","Duct width","number"],["ductHeight","Duct height","number"],["ductBottom","Duct bottom above panel floor","number"],["ductEnd","Duct end from west edge of panel (blank = automatic)","number"]];
+const TX_FIELDS=[["id","Transformer ID","text"],["rating","Type / rating","text"],["side","Side of building","side"],["feeds","Bus duct to panel","feeds"],["position","Centre along wall","number"],["distance","Distance from wall","number"],["width","Width along wall","number"],["depth","Depth","number"],["height","Height","number"],["ductWidth","Duct width","number"],["ductHeight","Duct height","number"],["ductBottom","Duct bottom above panel floor","number"],["ductEnd","Duct end from west edge of panel","number"]];
 const MAX_DUCTS=50;
 const txFeed=(s,geom)=>LayoutRules.feeders(s,geom,state.transformers||[]);
 /* Layouts saved before transformers existed get a starting set, marked as placeholders until edited. */
@@ -19,7 +19,7 @@ function renderTransformers(){
  const cell=(t,i,[k,l,type])=>{const at='data-tx="'+i+'" data-k="'+k+'" aria-label="'+esc(l+" for "+t.id)+'"';
   return type==="side"?'<select '+at+'>'+["South","North","East","West"].map(v=>'<option'+(t.side===v?" selected":"")+'>'+v+'</option>').join("")+'</select>':type==="feeds"?'<select '+at+'>'+opts(t.feeds)+'</select>':'<input '+at+' type="'+type+'" value="'+esc(t[k])+'"'+(k==="position"&&feed[i]?' placeholder="Auto: '+Math.round(feed[i].c)+'"':k==="ductEnd"&&feed[i]?.target?' placeholder="Auto: '+Math.round(feed[i].mid[0]-feed[i].target.x)+'"':"")+'>'};
  const box=$("transformerTable");
- box.innerHTML=state.transformers.length?"<table><thead><tr>"+TX_FIELDS.map(f=>"<th>"+f[1]+(f[2]==="number"?" (mm)":"")+"</th>").join("")+"<th></th></tr></thead><tbody>"+state.transformers.map((t,i)=>"<tr>"+TX_FIELDS.map(f=>"<td>"+cell(t,i,f)+"</td>").join("")+'<td><button class="btn danger" type="button" data-tx-del="'+i+'">Remove</button></td></tr>').join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No transformers in this substation. Add one, or suggest a set from the panel schedule.</p>';
+ box.innerHTML=state.transformers.length?"<table><thead><tr>"+TX_FIELDS.map(f=>"<th>"+f[1]+""+"</th>").join("")+"<th></th></tr></thead><tbody>"+state.transformers.map((t,i)=>"<tr>"+TX_FIELDS.map(f=>"<td>"+cell(t,i,f)+"</td>").join("")+'<td><button class="btn danger" type="button" data-tx-del="'+i+'">Remove</button></td></tr>').join("")+"</tbody></table>":'<p class="hint" style="padding:8px">No transformers in this substation. Add one, or suggest a set from the panel schedule.</p>';
  box.querySelectorAll("[data-tx]").forEach(el=>el.addEventListener("change",()=>{const t=state.transformers[+el.dataset.tx],k=el.dataset.k;t[k]=el.type==="number"&&el.value!==""?Number(el.value):el.value;if(k==="feeds")t.ductEnd="";delete state.txPlaceholder;persist()}));
  box.querySelectorAll("[data-tx-del]").forEach(el=>el.addEventListener("click",()=>{state.transformers.splice(+el.dataset.txDel,1);delete state.txPlaceholder;persist()}));
  $("txPlaceholderNote").hidden=!state.txPlaceholder;
@@ -51,15 +51,15 @@ function setLineupDucts(ids,n){
  }
 }
 function addTransformer(){state.transformers.push(LayoutRules.newTransformer(nextTransformerNo(state.transformers)));persist()}
-function suggestTransformersAgain(){
- const list=LayoutRules.suggestTransformers(state.panels);if(!list.length){alert("No PMCC, PCC or 6.6 kV panels were found in this substation.");return}
- if(state.transformers.length&&!confirm("Replace the "+state.transformers.length+" transformer(s) in this substation with "+list.length+" suggested from the panel schedule?"))return;
+async function suggestTransformersAgain(){
+ const list=LayoutRules.suggestTransformers(state.panels);if(!list.length){notify("No PMCC, PCC or 6.6 kV panels were found in this substation.");return}
+ if(state.transformers.length&&!await ask("Replace the "+state.transformers.length+" transformer(s) in this substation with "+list.length+" suggested from the panel list?",{ok:"Replace"}))return;
  state.transformers=list;state.txPlaceholder=true;persist();
 }
 /* Input issues for transformers. Ceiling and clash checks are in Layout3D.checkHeights. */
 function transformerIssues(s,feed){
  const out=[],apart=Math.max(0,+s.transformerGap||0),seen=new Set(),margin={South:s.freeSouth,North:s.freeNorth,East:s.freeEast,West:s.freeWest},reach={},ext=LayoutRules.extent(s,feed);
- if(state.txPlaceholder)out.push(feed.length+" transformer(s) were added with placeholder sizes. Enter the real quantity and dimensions in the Transformers tab.");
+ if(state.txPlaceholder)out.push(feed.length+" transformer(s) were added with placeholder sizes. Enter the real quantity and dimensions on the Transformers page.");
  feed.forEach((f,i)=>{
   if(seen.has(f.id))out.push("Duplicate transformer ID: "+f.id);seen.add(f.id);
   if(!f.w||!f.d||!f.h)out.push(f.id+": transformer dimensions must be positive.");
@@ -83,18 +83,18 @@ function fitLabel(text,w,h,max=12){
  return up>flat*1.25?{size:up,turn:true}:{size:flat,turn:false};
 }
 const svgLabel=(text,x,y,w,h,fill,max)=>{const f=fitLabel(text,w,h,max);return '<text x="'+x+'" y="'+y+'" font-size="'+f.size.toFixed(2)+'" fill="'+fill+'" text-anchor="middle" dominant-baseline="central"'+(f.turn?' transform="rotate(-90 '+x+' '+y+')"':"")+'>'+esc(text)+'</text>'};
-function planTransformers(v,feed,floor,bad){
+function planTransformers(v,feed,floor,bad,names=[]){
  const {sx,sy,scale,s}=v,z=[],grips=[];
  feed.filter(f=>floor===1||f.floor===floor).forEach(f=>{
   const red=bad.has(f.id);
   if(f.duct&&f.floor===floor){const o=f.opening,at=f.side==="North"?s.roomY:f.side==="East"?s.roomX:0,box=f.ns?[o.position,at-150,o.width,300]:[at-150,o.position,300,o.width];
    z.push('<g pointer-events="none"><path d="M'+f.duct.outline.map(p=>sx(p[0])+" "+sy(p[1])).join("L")+'Z" fill="#f0b45a" fill-opacity=".5" stroke="'+(red?"#c62828":"#ad6200")+'" stroke-width="1"/><rect data-duct-opening="'+esc(o.id)+'" x="'+sx(box[0])+'" y="'+sy(box[1]+box[3])+'" width="'+box[2]*scale+'" height="'+box[3]*scale+'" fill="#fff" stroke="#c77a23" stroke-width="1.5"/></g>')}
-  if(!f.target||f.floor===floor){const [x,y]=f.target?f.mid:f.ns?[f.cx,f.side==="South"?f.y+f.pd:f.y]:[f.side==="West"?f.x+f.pw:f.x,f.cy];
-   grips.push('<circle data-duct="'+f.index+'" cx="'+sx(x)+'" cy="'+sy(y)+'" r="4.5" fill="'+(f.target?"#1d5c9c":"#fff")+'" stroke="'+(f.target?"#fff":"#1d5c9c")+'" stroke-width="1.3" style="cursor:crosshair"><title>'+esc(f.target?f.id+" bus duct to "+f.target.id+". Drag this end to another panel.":"Drag to a panel to add the bus duct from "+f.id+".")+'</title></circle>')}
+  if(!f.target||f.floor===floor){const p=f.target,out=5.5/scale,[x,y]=p?(f.ns?[f.mid[0],f.side==="South"?p.y-out:p.y+p.d+out]:[f.side==="West"?p.x-out:p.x+p.w+out,f.mid[1]]):f.ns?[f.cx,f.side==="South"?f.y+f.pd:f.y]:[f.side==="West"?f.x+f.pw:f.x,f.cy];
+   grips.push('<circle data-duct="'+f.index+'" cx="'+sx(x)+'" cy="'+sy(y)+'" r="4" fill="'+(f.target?"#1d5c9c":"#fff")+'" stroke="'+(f.target?"#fff":"#1d5c9c")+'" stroke-width="1.3" style="cursor:crosshair"><title>'+esc(f.target?f.id+" bus duct to "+f.target.id+". Drag this end to another panel.":"Drag to a panel to add the bus duct from "+f.id+".")+'</title></circle>')}
   const on=planSel?.tx===f.index;
   z.push('<g data-tx-plan="'+f.index+'" style="cursor:move"><title>'+esc(f.id+(f.raw.rating?" · "+f.raw.rating:"")+(f.target?" · bus duct to "+f.target.id:" · no bus duct"))+'</title><rect x="'+sx(f.x)+'" y="'+sy(f.y+f.pd)+'" width="'+f.pw*scale+'" height="'+f.pd*scale+'" fill="#dcebe0" stroke="'+(on?"#1d5c9c":red?"#c62828":"#3d5a47")+'" stroke-width="'+(on?3:1.5)+'"/>'+svgLabel(f.id,sx(f.cx),sy(f.cy),f.pw*scale,f.pd*scale,"#22402d",11)+'</g>');
  });
- return z.join("")+grips.join("");
+ return z.join("")+names.join("")+grips.join("");
 }
 
 /* ---- Moving panels ---- */
@@ -175,14 +175,14 @@ function undoMove(){
 // A change made on the plan, with one step of undo.
 function planChange(fn){saveCurrentLayout();moveUndo={before:JSON.stringify(substationData),here:Number($("activeSubstation").value)||0};fn();moving=true;try{persist()}finally{moving=false}}
 function moveMessage(msg,error=false){$("moveStatus").textContent=msg;$("moveStatus").style.color=error?"#a8330f":"";$("moveUndo").hidden=!moveUndo}
-function finishMove(r){moveMessage(r.msg,!r.ok);if(!planSel)closeMoveCard();else openMoveCard();return r}
+function finishMove(r){if(r.ok&&stepTimer)stepNote=r.msg.replace(/\.$/,"");moveMessage(r.msg,!r.ok);if(!planSel)closeMoveCard();else openMoveCard();return r}
 function closeMoveCard(){$("moveCard").hidden=true;if(planSel){planSel=null;renderPreview()}}
 function openMoveCard(){
  const card=$("moveCard"),s=readSettings(),here=Number($("activeSubstation").value)||0,geom=calculatePlacements(s);if(!planSel){card.hidden=true;return}
  if(planSel.tx!==undefined){
   const f=txFeed(s,geom)[planSel.tx];if(!f){card.hidden=true;return}
   card.innerHTML='<h3>'+esc(f.id)+'</h3><p class="hint" style="margin:0">'+esc([f.raw.rating,f.side+" side",f.w+" × "+f.d+" × "+f.h+" mm",f.target?"bus duct to "+f.target.id:"no bus duct"].filter(Boolean).join(" · "))+'</p><p class="hint">Drag it along or around the building.'+(f.target?" Drag the blue dot to another panel to move the bus duct.":" Drag its white dot to a panel to add the bus duct.")+'</p><div class="toolbar" style="margin:8px 0 0"><button class="btn primary" type="button" data-do="edit">Edit details</button>'+(f.target?'<button class="btn" type="button" data-do="cut">Remove bus duct</button>':"")+'<button class="btn" type="button" data-do="close">Close</button></div>';
-  card.hidden=false;card.querySelector("[data-do=edit]").onclick=()=>document.querySelector('.tab[data-tab="transformers"]').click();card.querySelector("[data-do=close]").onclick=closeMoveCard;
+  card.hidden=false;card.querySelector("[data-do=edit]").onclick=()=>showPage("transformers");card.querySelector("[data-do=close]").onclick=closeMoveCard;
   const cut=card.querySelector("[data-do=cut]");if(cut)cut.onclick=()=>{planChange(()=>Object.assign(f.raw,{feeds:"",ductEnd:"",position:Math.round(f.c)}));finishMove({ok:true,msg:f.id+" has no bus duct now."})};return;
  }
  const p=geom.placements.find(q=>q.id===planSel.id);if(!p){card.hidden=true;return}
@@ -223,7 +223,7 @@ function bindMoveTool(){
  };
  const clear=()=>{mark.remove();wire.remove();document.querySelectorAll(".substation-tab.drop").forEach(t=>t.classList.remove("drop"))};
  const move=e=>{
-  if(!d)return;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;d.on=true;ghost.hidden=false;ghost.textContent=d.name;ghost.style.width=d.pw+"px";ghost.style.height=d.ph+"px"}
+  if(!d)return;last=e;if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;d.on=true;ghost.hidden=false;ghost.textContent=d.name;ghost.style.width=d.pw+"px";ghost.style.height=d.ph+"px"}
   ghost.style.transform="translate("+(e.clientX-d.gx)+"px,"+(e.clientY-d.ph/2)+"px)";clear();const t=find(e),v=d.v;let ok=false;
   if(t?.tab){ok=t.ecr!==d.here;if(ok)t.tab.classList.add("drop")}
   else if(t?.cut!==undefined){ok=t.row>0;const c=ok?"#1f8a4c":"#c62828";[["x",v.sx(0)],["y",v.sy(d.geom.cutouts[t.cut]+d.geom.cutW)],["width",v.rw],["height",d.geom.cutW*v.scale],["fill",c],["stroke",c]].forEach(a=>mark.setAttribute(...a));t.svg.append(mark)}
@@ -234,6 +234,8 @@ function bindMoveTool(){
   else if(t&&!d.ids)ok=t.x<0||t.y<0||t.x>v.s.roomX||t.y>v.s.roomY;
   ghost.classList.toggle("no",!ok);
  };
+ // Near the top or bottom of the page, scroll so that the other floor can be reached.
+ let last=null;const main=document.querySelector("main"),roll=()=>{if(!d)return;const b=main.getBoundingClientRect(),y=d.on&&last?last.clientY:null,by=y===null||y<b.top||last.clientX<b.left?0:y>b.bottom-45?14:y<b.top+45?-14:0;if(by){const was=main.scrollTop;main.scrollTop+=by;if(main.scrollTop!==was)move(last)}requestAnimationFrame(roll)};
  const stop=()=>{clear();ghost.hidden=true;document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",stop);document.removeEventListener("keydown",key);d=null};
  const key=e=>{if(e.key==="Escape"){e.preventDefault();stop()}};
  const up=e=>{
@@ -269,7 +271,7 @@ function bindMoveTool(){
    planSel={id:state.panels[+g.dataset.panel].id};const set=moveSet(planSel.id),left=Math.min(...set.map(p=>p.x)),right=Math.max(...set.map(p=>p.x+p.w)),q=point(svg,e);
    Object.assign(d,{ids:set.map(p=>p.id),name:set.length>1?set.length+" × "+set[0].type:set[0].id,w:right-left,grab:q.x-left,pw:(right-left)*v.scale*px,ph:Math.max(...set.map(p=>p.d))*v.scale*px,gx:(q.x-left)*v.scale*px});
   }else{const f=txFeed(s,geom)[+g.dataset.txPlan];planSel={tx:f.index};Object.assign(d,{name:f.id,pw:f.pw*v.scale*px,ph:f.pd*v.scale*px,gx:f.pw*v.scale*px/2})}
-  document.addEventListener("pointermove",move);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",stop);document.addEventListener("keydown",key);
+  last=null;requestAnimationFrame(roll);document.addEventListener("pointermove",move);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",stop);document.addEventListener("keydown",key);
  },true));
  $("moveUndo").addEventListener("click",undoMove);
 }

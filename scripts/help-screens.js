@@ -5,19 +5,25 @@
 const {chromium}=require("playwright"),fs=require("fs"),path=require("path"),http=require("http"),os=require("os"),{execFileSync}=require("child_process");
 const ROOT=path.join(__dirname,".."),W=1440,H=1000;
 const HELP=new Function(fs.readFileSync(path.join(ROOT,"help.js"),"utf8")+";return HELP")(),ids=HELP.flatMap(c=>c[1].map(q=>q.id));
-// The sidebar buttons are only all in view in a tall window; the screen is then cut to the usual size around them.
-const quick=(...names)=>async t=>{await t.tall();await t.tab("panels");await t.p.click("#quickLinksToggle");await t.mark(...names)};
+const menu=(name,...marks)=>async t=>{await t.p.click('[data-menu="'+name+'Menu"]');await t.mark(...marks)};
+const page=(key,...marks)=>async t=>{await t.tab(key);await t.mark(...marks)};
+// A cable page, with sample cable data. View is the tab on that page.
+const cable=(key,view,...marks)=>async t=>{await t.tab("issuesPage");await t.p.click('#subTabs [data-view="1"]');const f=t.p.frameLocator("#cableSchedulingFrame");await f.locator("#loadSampleBtn").click();await f.locator(".toast").waitFor();await f.locator(".toast button").click();if(key!=="issuesPage"){await t.tab(key);if(view)await t.p.click('#subTabs [data-view="'+view+'"]')}await t.p.waitForTimeout(200);await t.mark(...marks)};
 const SHOTS={
- navigate:t=>t.mark(".side-btn.active",".tabs",".stats"),
+ navigate:t=>t.mark("#nav","#hamburger"),
+ dashboard:page("dashboard",".kpi",".side-btn.active"),
+ "dark-mode":async t=>{await t.tab("dashboard");await t.p.click("#theme");await t.mark("#theme")},
+ "undo-redo":async t=>{await t.change();await t.mark("#undo","#redo")},
+ history:async t=>{await t.change();await t.tab("history");await t.mark("#historyList")},
+ project:page("project","#plantName","#drawingName"),
  "edit-save":async t=>{await t.tab("panels");await t.p.click('[data-i="2"][data-k="width"]');await t.mark("#editBar",'[data-i="2"][data-k="width"]')},
  "ecr-tabs":t=>t.mark("#substationTabs"),
- "add-ecr":async t=>{await t.room();await t.mark("#addSubstation","#deleteSubstation","#substationCount")},
- issues:async t=>{await t.p.evaluate(()=>{$("roomClear").value=3000;$("roomClear").dispatchEvent(new Event("change"))});await t.p.click("#issuesCard");await t.mark("#issuesList")},
- "quick-links":quick("#quickLinksToggle"),
- sample:quick("#reset","#sample"),
+ "add-ecr":page("substations","#addSubstation","#deleteSubstation","#substationList .grid"),
+ issues:async t=>{await t.p.evaluate(()=>{$("roomClear").value=3000;$("roomClear").dispatchEvent(new Event("change"))});await t.tab("issuesPage");await t.mark("#issuesList",".side-btn.active")},
+ sample:menu("import","#sample","#reset"),
  "panel-edit":async t=>{await t.tab("panels");await t.mark("#panelTable")},
  "panel-row":async t=>{await t.tab("panels");await t.p.fill('[data-i="1"][data-k="fixedRow"]',"3");await t.mark(...["floor","fixedRow","order"].map(k=>'[data-i="1"][data-k="'+k+'"]'))},
- tags:quick("#regeneratePanelTags"),
+ tags:page("panels","#regeneratePanelTags"),
  categories:async t=>{await t.tab("view3d");await t.mark("#categoryTable")},
  fronts:async t=>{await t.tab("view3d");await t.mark("#rowFrontTable")},
  room:async t=>{await t.room();await t.mark("#roomX","#roomY","#panelRows","#cutoutCount","#cutoutWidth")},
@@ -46,26 +52,32 @@ const SHOTS={
  heights:async t=>{await t.tab("view3d");await t.p.evaluate(()=>{$("roomClear").value=4000;$("roomClear").dispatchEvent(new Event("change"))});await t.mark("#roomClear","#cellarClear","#heightStatus")},
  pdf:async t=>{const [d]=await Promise.all([t.p.waitForEvent("download"),t.p.click("#exportA3Pdf")]),f=path.join(os.tmpdir(),"help-sheet-"+process.pid);await d.saveAs(f+".pdf");execFileSync("pdftoppm",["-r","150","-f","1","-l","1","-singlefile","-png",f+".pdf",f]);
   await t.p.setContent('<body style="margin:0;height:100vh;display:grid;place-items:center;background:#dfe5e9"><img style="width:1390px;box-shadow:0 2px 14px #0005" src="data:image/png;base64,'+fs.readFileSync(f+".png","base64")+'">');fs.unlinkSync(f+".pdf");fs.unlinkSync(f+".png")},
- dxf:quick("#exportDxf"),
- lisp:quick("#exportCsv","#exportLisp"),
- excel:async t=>{await t.tab("panels");await t.mark("#downloadExcel","#uploadExcelTemplate")},
- csv:quick("#exportCsv","#uploadPanelCsv"),
- json:quick("#exportJson","#uploadProjectJson"),
- plants:async t=>{await t.tall();await t.p.evaluate(()=>document.querySelector("#cloudConnect").closest("details").open=true);await t.mark("#cloudSave","#cloudLoad","#cloudConnect")},
- publish:quick("#publishGitHub"),
- "cable-scheduling":async t=>{await t.p.goto(t.url+"cable-scheduling.html");await t.p.waitForTimeout(1500)},
- "cable-excel":t=>t.mark("#downloadCableScheduleExcel")
+ dxf:menu("export","#exportDxf"),
+ lisp:menu("export","#exportCsv","#exportLisp"),
+ excel:menu("export","#downloadExcel"),
+ csv:menu("export","#exportCsv"),
+ json:menu("import","#uploadProjectJson"),
+ "exports-page":page("exportsPage","#exportsPage .split"),
+ plants:async t=>{await t.tab("project");await t.p.evaluate(()=>document.querySelector("#cloudConnect").closest("details").open=true);await t.mark("#cloudSave","#cloudLoad","#cloudConnect")},
+ publish:menu("export","#publishGitHub"),
+ "cable-equipment":cable("equipment",0,".side-btn.active"),
+ "cable-feeders":cable("feeders",0,"#cableSchedulingFrame"),
+ "cable-scheduling":cable("cables",0,"#subTabs"),
+ "cable-routes":cable("routes",0,"#subTabs"),
+ "cable-trays":cable("trays",0,"#subTabs"),
+ "cable-checks":cable("issuesPage",1,"#subTabs"),
+ "cable-excel":menu("export","#downloadCableScheduleExcel")
 };
 const gap=[...ids.filter(i=>!SHOTS[i]).map(i=>i+" has no steps here"),...Object.keys(SHOTS).filter(i=>!ids.includes(i)).map(i=>i+" is not in help.js")];if(gap.length)throw new Error(gap.join("; "));
-const TYPES={".html":"text/html",".js":"text/javascript",".json":"application/json"};
+const TYPES={".html":"text/html",".css":"text/css",".js":"text/javascript",".json":"application/json"};
 const server=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split("?")[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{"Content-Type":TYPES[path.extname(f)]||"application/octet-stream"});fs.createReadStream(f).pipe(r)});
 async function shoot(browser,url,id){
  const ctx=await browser.newContext({viewport:{width:W,height:H},deviceScaleFactor:1.5,acceptDownloads:true}),p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));p.on("dialog",d=>d.dismiss());
  if(process.env.THREE_DIR)await ctx.route("**/three@0.147.0/**",r=>r.fulfill({path:path.join(process.env.THREE_DIR,r.request().url().split("three@0.147.0/")[1]),contentType:"text/javascript"}));
  await p.goto(url+"index.html");await p.waitForFunction(()=>document.querySelector("#preview [data-panel]"));await p.waitForTimeout(250);
- let tall=false;
- const t={p,url,tall:async()=>{tall=true;await p.setViewportSize({width:W,height:1700});await p.waitForTimeout(150)},tab:n=>p.click('.tab[data-tab="'+n+'"]'),
-  room:async()=>{await t.tab("room");await p.evaluate(()=>{for(const [k,v] of [["roomX",75000],["roomY",25000]]){$(k).value=v;$(k).dispatchEvent(new Event("change"))}})},
+ const t={p,tab:n=>p.click('.side-btn[data-side-tab="'+n+'"]'),
+  change:async()=>{for(const id of ["PMCC-01","IMCC-01"]){await p.evaluate(id=>finishMove(movePanels([id],{ecr:0,floor:1,row:4})),id);await p.waitForTimeout(60)}},
+  room:()=>t.tab("room"),
   mark:async(...sel)=>{const el=p.locator(sel[0]).first();await el.evaluate(e=>{const b=e.getBoundingClientRect();if(b.top<0||b.bottom>innerHeight)e.scrollIntoView({block:b.height>innerHeight?"start":"center"})});
    const bad=await p.evaluate(sel=>sel.filter(s=>{const e=document.querySelector(s);if(!e||!e.getClientRects().length)return true;const b=e.getBoundingClientRect(),m=document.createElement("div");m.style.cssText="position:fixed;z-index:99999;pointer-events:none;border:3px solid #e8590c;border-radius:6px;left:"+Math.max(1,b.left-5)+"px;top:"+Math.max(1,b.top-5)+"px;width:"+(Math.min(innerWidth-2,b.right+5)-Math.max(1,b.left-5)-6)+"px;height:"+(Math.min(innerHeight-2,b.bottom+5)-Math.max(1,b.top-5)-6)+"px";document.body.append(m);m.dataset.mark="1";
      // Covered or scrolled out of view inside its own box counts as not visible.
@@ -78,8 +90,8 @@ async function shoot(browser,url,id){
    await p.evaluate(([x,y])=>{const m=document.createElement("div");m.style.cssText="position:fixed;z-index:99999;pointer-events:none;left:"+x+"px;top:"+y+"px";m.innerHTML='<svg width="26" height="32" viewBox="0 0 26 32"><path d="M2 2v23l6-6 4 10 5-2-4-10h9z" fill="#e8590c" stroke="#fff" stroke-width="2"/></svg>';document.body.append(m)},b)},
   click:async id=>{const q=await t.panel(id);const w=await p.evaluate(id=>state.panels.find(q=>q.id===id).width,id);await p.mouse.click(...await t.at(q.x+w*.2,q.y))},
   stage:async view=>{await t.tab("view3d");await p.waitForFunction(()=>document.querySelector("#note3d").hidden,null,{timeout:20000});if(view)await p.click('[data-view3d="'+view+'"]');await p.waitForTimeout(700)}};
- await SHOTS[id](t);await p.waitForTimeout(150);let clip;if(tall){const [a,b]=await p.evaluate(()=>{const m=[...document.querySelectorAll("[data-mark]")].map(e=>e.getBoundingClientRect());return [Math.min(...m.map(b=>b.top)),Math.max(...m.map(b=>b.bottom))]});if(b-a>H-20)throw new Error("marks do not fit on one screen");clip={x:0,y:Math.max(0,Math.min(1700-H,Math.round((a+b-H)/2))),width:W,height:H}}
- const png=await p.screenshot({clip});if(errors.length)throw new Error(errors.join("; "));
+ await SHOTS[id](t);await p.waitForTimeout(150);
+ const png=await p.screenshot();if(errors.length)throw new Error(errors.join("; "));
  const q=await ctx.newPage(),webp=await q.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement("canvas");c.width=i.width;c.height=i.height;c.getContext("2d").drawImage(i,0,0);return c.toDataURL("image/webp",.72).split(",")[1]},"data:image/png;base64,"+png.toString("base64"));
  fs.writeFileSync(path.join(ROOT,"help",id+".webp"),Buffer.from(webp,"base64"));await ctx.close();
 }
