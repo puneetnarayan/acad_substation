@@ -8,7 +8,7 @@ const HELP=new Function(fs.readFileSync(path.join(ROOT,"help.js"),"utf8")+";retu
 const menu=(name,...marks)=>async t=>{await t.p.click('[data-menu="'+name+'Menu"]');await t.mark(...marks)};
 const page=(key,...marks)=>async t=>{await t.tab(key);await t.mark(...marks)};
 // A cable page, with sample cable data. View is the tab on that page.
-const cable=(key,view,...marks)=>async t=>{await t.tab("issuesPage");await t.p.click('#subTabs [data-view="1"]');const f=t.p.frameLocator("#cableSchedulingFrame");await f.locator("#loadSampleBtn").click();await f.locator(".toast").waitFor();await f.locator(".toast button").click();if(key!=="issuesPage"){await t.tab(key);if(view)await t.p.click('#subTabs [data-view="'+view+'"]')}await t.p.waitForTimeout(200);await t.mark(...marks)};
+const cable=(key,view,...marks)=>async t=>{await t.tab("issuesPage");await t.p.click('#subTabs [data-view="1"]');const f=t.p.frameLocator("#cableSchedulingFrame");await f.locator("#loadSampleBtn").click();await t.p.locator(".toast").waitFor();await t.p.locator(".toast button").click();if(key!=="issuesPage"){await t.tab(key);if(view)await t.p.click('#subTabs [data-view="'+view+'"]')}await t.p.waitForTimeout(200);await t.mark(...marks)};
 const SHOTS={
  navigate:t=>t.mark("#nav","#hamburger"),
  dashboard:page("dashboard",".kpi",".side-btn.active"),
@@ -16,12 +16,16 @@ const SHOTS={
  "undo-redo":async t=>{await t.change();await t.mark("#undo","#redo")},
  history:async t=>{await t.change();await t.tab("history");await t.mark("#historyList")},
  project:page("project","#plantName","#drawingName"),
+ tablet:async t=>{await t.p.setViewportSize({width:900,height:625});await t.p.click("#hamburger");await t.mark("#hamburger")},
  "edit-save":async t=>{await t.tab("panels");await t.p.click('[data-i="2"][data-k="width"]');await t.mark("#editBar",'[data-i="2"][data-k="width"]')},
  "ecr-tabs":t=>t.mark("#substationTabs"),
  "add-ecr":page("substations","#addSubstation","#deleteSubstation","#substationList .grid"),
  issues:async t=>{await t.p.evaluate(()=>{$("roomClear").value=3000;$("roomClear").dispatchEvent(new Event("change"))});await t.tab("issuesPage");await t.mark("#issuesList",".side-btn.active")},
  sample:menu("import","#sample","#reset"),
  "panel-edit":async t=>{await t.tab("panels");await t.mark("#panelTable")},
+ "table-search":async t=>{await t.tab("panels");await t.p.fill("#panelTableTools [data-f=q]","6.6");await t.p.selectOption("#panelTableTools [data-f=type]","6.6 kV Incomer");await t.mark("#panelTableTools")},
+ "bulk-edit":async t=>{await t.tab("panels");await t.p.fill("#panelTableTools [data-f=q]","pmcc");await t.p.check("#panelTable .pickall");await t.p.selectOption("#panelTableTools [data-bulk=field]","height");await t.p.fill("#panelTableTools [data-bulk=slot] input","2100");await t.mark("#panelTable .pickall","#panelTableTools .bulk")},
+ "table-keys":async t=>{await t.tab("panels");await t.p.click('[data-i="2"][data-k="width"]');await t.p.keyboard.press("Tab");await t.mark('[data-i="2"][data-k="depth"]')},
  "panel-row":async t=>{await t.tab("panels");await t.p.fill('[data-i="1"][data-k="fixedRow"]',"3");await t.mark(...["floor","fixedRow","order"].map(k=>'[data-i="1"][data-k="'+k+'"]'))},
  tags:page("panels","#regeneratePanelTags"),
  categories:async t=>{await t.tab("view3d");await t.mark("#categoryTable")},
@@ -63,6 +67,7 @@ const SHOTS={
  "cable-equipment":cable("equipment",0,".side-btn.active"),
  "cable-feeders":cable("feeders",0,"#cableSchedulingFrame"),
  "cable-scheduling":cable("cables",0,"#subTabs"),
+ "cable-bulk":async t=>{await cable("cables",0,"#subTabs")(t);const f=t.p.frameLocator("#cableSchedulingFrame");await t.p.evaluate(()=>document.querySelectorAll("[data-mark]").forEach(m=>m.remove()));await f.locator("#cableSearch").fill("samp-jb-00");await f.locator("thead input").check();await f.locator(".bulk select").selectOption("Route_ID");await f.locator(".bulk input").fill("R-01");await f.locator("#cableTools").evaluate(e=>{e.style.outline="3px solid #e8590c";e.style.outlineOffset="1px"})},
  "cable-routes":cable("routes",0,"#subTabs"),
  "cable-trays":cable("trays",0,"#subTabs"),
  "cable-checks":cable("issuesPage",1,"#subTabs"),
@@ -91,8 +96,9 @@ async function shoot(browser,url,id){
   click:async id=>{const q=await t.panel(id);const w=await p.evaluate(id=>state.panels.find(q=>q.id===id).width,id);await p.mouse.click(...await t.at(q.x+w*.2,q.y))},
   stage:async view=>{await t.tab("view3d");await p.waitForFunction(()=>document.querySelector("#note3d").hidden,null,{timeout:20000});if(view)await p.click('[data-view3d="'+view+'"]');await p.waitForTimeout(700)}};
  await SHOTS[id](t);await p.waitForTimeout(150);
+ // Every screen is saved at the same size, also when a step uses a smaller window.
  const png=await p.screenshot();if(errors.length)throw new Error(errors.join("; "));
- const q=await ctx.newPage(),webp=await q.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement("canvas");c.width=i.width;c.height=i.height;c.getContext("2d").drawImage(i,0,0);return c.toDataURL("image/webp",.72).split(",")[1]},"data:image/png;base64,"+png.toString("base64"));
+ const q=await ctx.newPage(),webp=await q.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();const c=document.createElement("canvas");c.width=2160;c.height=1500;c.getContext("2d").drawImage(i,0,0,2160,1500);return c.toDataURL("image/webp",.72).split(",")[1]},"data:image/png;base64,"+png.toString("base64"));
  fs.writeFileSync(path.join(ROOT,"help",id+".webp"),Buffer.from(webp,"base64"));await ctx.close();
 }
 (async()=>{
