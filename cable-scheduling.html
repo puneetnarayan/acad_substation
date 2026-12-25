@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Puneet_CAD: cable pages</title>
   <script>/* These pages are shown inside the layout app, which has the menu. */if(window.parent===window)location.replace('index.html#cables')</script>
-  <link rel="stylesheet" href="app.css"><script src="ui.js"></script>
+  <link rel="stylesheet" href="app.css"><script src="ui.js"></script><script src="cable-cells.js"></script>
   <style>
     /* Cable pages only. Shared styles are in app.css. */
     .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:11px}.page-head p{margin:0;color:var(--mute)}.page-head>div:first-child{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
@@ -254,16 +254,18 @@ function cableTools(sheet,keys){
   columnMenu(th,{dir,sort:d=>sort(k,d),values:rows.map(r=>val(r,k)),chosen:toolState.colf[k],filter:set=>{set?toolState.colf[k]=set:delete toolState.colf[k];filter();},extra:own.includes(k)?[['Rename column',()=>changeColumn(k)],['Remove column',()=>changeColumn(k,true)]]:[]});};
  table.tHead.onkeydown=e=>{if(e.target.matches('th[data-col]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();}};
  // Cells
+ const settle=cableCells({sheet,keys,rows,table,trs,idKey,label,plural,locked:(r,k)=>lockedCell(sheet,r,k),keep:()=>keepStep(sheet),done,paste:(cells,i,k)=>pasteCells(cells,i,k)});
  table.addEventListener('focusin',e=>{const c=e.target.closest('[data-edit-row]');if(c&&cableRow!==rows[c.dataset.editRow]){cableRow=rows[c.dataset.editRow];count();}});
  table.addEventListener('input',()=>pill());
  table.addEventListener('keydown',e=>{const c=e.target;if(c.dataset.new!==undefined){if(['Enter','Tab'].includes(e.key)&&c.innerText.trim()){e.preventDefault();if(addText(c.innerText))go(sampleData[sheet].length-1,keys[1]||idKey);}else if(e.key==='Enter')e.preventDefault();return;}
   if(!c.dataset.editField||!['Enter','ArrowDown','ArrowUp'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;e.preventDefault();let t=c.parentNode;const up=e.key==='ArrowUp'||e.key==='Enter'&&e.shiftKey;do t=up?t.previousElementSibling:t.nextElementSibling;while(t&&(t.hidden||!t.querySelector('[data-edit-field="'+CSS.escape(c.dataset.editField)+'"]')));if(t)go(t.querySelector('[data-edit-row]').dataset.editRow,c.dataset.editField);});
- table.addEventListener('paste',e=>{const c=e.target.closest('[data-new],[data-edit-field]');if(!c)return;e.preventDefault();const text=e.clipboardData.getData('text'),fresh=c.dataset.new!==undefined;let cells=readCells(text);if(!cells.length)return;if(cells.length===1&&cells[0].length===1){document.execCommand('insertText',false,cells[0][0].trim());return;}
-  let cols=fresh?keys:keys.slice(keys.indexOf(c.dataset.editField));if(fresh){const named=cells[0].map(h=>keys.find(k=>label(k).toLowerCase()===label(h).trim().toLowerCase()));if(named.filter(Boolean).length>=Math.min(2,cells[0].length)){cols=named;cells=cells.slice(1);}}
-  const order=[...table.tBodies[0].rows].filter(t=>!t.hidden).map(t=>rows[trs.indexOf(t)]),start=fresh?order.length:order.indexOf(rows[c.dataset.editRow]);let n=0,added=0,skipped=0;keepStep(sheet);
+ table.addEventListener('paste',e=>{const c=e.target.closest('[data-new],[data-edit-field]');if(!c)return;e.preventDefault();const text=e.clipboardData.getData('text'),fresh=c.dataset.new!==undefined;let cells=readCells(text);if(!cells.length)return;if(cells.length===1&&cells[0].length===1){document.execCommand('insertText',false,cells[0][0].trim());return;}pasteCells(cells,fresh?-1:+c.dataset.editRow,c.dataset.editField);});
+ const pasteCells=(cells,at,k)=>{
+  const fresh=at<0,same=(h,q)=>!!q&&label(q).toLowerCase()===label(h).trim().toLowerCase();let cols=fresh?keys:keys.slice(keys.indexOf(k));if(!fresh&&cells.length>1&&cells[0].length>1&&cells[0].every((h,j)=>same(h,cols[j])))cells=cells.slice(1);if(fresh){const named=cells[0].map(h=>keys.find(k=>label(k).toLowerCase()===label(h).trim().toLowerCase()));if(named.filter(Boolean).length>=Math.min(2,cells[0].length)){cols=named;cells=cells.slice(1);}}
+  const order=[...table.tBodies[0].rows].filter(t=>!t.hidden).map(t=>rows[trs.indexOf(t)]),start=fresh?order.length:order.indexOf(rows[at]);let n=0,added=0,skipped=0;keepStep(sheet);
   cells.forEach((line,i)=>{let r=order[start+i];if(!r){if(fixed){skipped++;return;}const got=Object.fromEntries(line.map((v,j)=>[cols[j],v.trim()]).filter(x=>x[0]));if(/_ID$/.test(idKey)&&sheet!=='Route_Segments'&&got[idKey]&&rows.some(q=>val(q,idKey)===got[idKey])){skipped++;return;}rows.push({...blank(),...got});added++;return;}line.forEach((v,j)=>{if(!cols[j])return;if(lockedCell(sheet,r,cols[j])){skipped++;return;}r[cols[j]]=v.trim();n++;});});
-  done([n?plural(n,'cell')+' pasted':'',added?plural(added,'row')+' added':'',skipped?skipped+' not used (from the layout, or already in the list)':''].filter(Boolean).join(', ')+'.',!!skipped);});
- if(toolState.sort&&keys.includes(toolState.sort.k))sort(toolState.sort.k,toolState.sort.dir);else toolState.sort=null;filter();
+  done([n?plural(n,'cell')+' pasted':'',added?plural(added,'row')+' added':'',skipped?skipped+' not used (from the layout, or already in the list)':''].filter(Boolean).join(', ')+'.',!!skipped);};
+ if(toolState.sort&&keys.includes(toolState.sort.k))sort(toolState.sort.k,toolState.sort.dir);else toolState.sort=null;filter();settle();
 }
 function renderModule(page) {
     const map = {

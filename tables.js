@@ -97,7 +97,7 @@ function initTables(){
 }
 /* Fields with a list: click the arrow, or press Alt+Down. Other text can still be typed. */
 function bindCombos(){
- const open=el=>{const k=el.dataset.k||el.parentNode.dataset.k,id=el.closest(".gridt")?.id||el.closest(".tools").id.replace(/Tools$/,""),opts=fieldOf(TABLES[id],k)[3]().map(String);
+ const open=el=>{const k=el.dataset.k||el.parentNode.dataset.k,id=el.closest(".gridt")?.id||el.closest(".tools")?.id.replace(/Tools$/,"")||"panelTable",opts=fieldOf(TABLES[id],k)[3]().map(String);
   const p=popup(el,(p,close)=>{opts.forEach(t=>{const b=document.createElement("button");b.type="button";b.className="popitem"+(t===el.value?" on":"");b.textContent=t;b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{close();el.focus();el.value=t;el.dispatchEvent(new Event("change",{bubbles:true}))};p.append(b)})},"poplist");
   const items=[...p.children];p.addEventListener("keydown",e=>{const i=items.indexOf(document.activeElement);if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();items[(i+(e.key==="ArrowDown"?1:-1)+items.length)%items.length].focus()}});(items.find(b=>b.classList.contains("on"))||items[0])?.focus()};
  document.addEventListener("mousedown",e=>{const el=e.target;if(!el.matches?.("input.combo")||e.clientX<el.getBoundingClientRect().right-22)return;e.preventDefault();const x=e.clientX,y=e.clientY;if(document.activeElement!==el)document.activeElement?.blur?.();setTimeout(()=>{const now=document.elementFromPoint(x,y);if(now?.matches("input.combo"))open(now)},0)},true);
