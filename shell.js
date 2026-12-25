@@ -42,7 +42,7 @@ function describeStep(a,b){
     const p=xl.state[k]||[],q=y.layout.state[k]||[];if(JSON.stringify(p)===JSON.stringify(q))return;
     if(p.length!==q.length){const more=q.length>p.length,l=more?q:p,ids=new Set((more?p:q).map(o=>o.id)),n=l.filter(o=>!ids.has(o.id));bits.push((n.length===1?one+" "+n[0].id:Math.abs(q.length-p.length)+" × "+one)+(more?" added":" removed"));return}
     const ch=q.map((o,j)=>[p[j],o,[...new Set([...Object.keys(o),...Object.keys(p[j])])].filter(f=>f!=="row"&&String(o[f]??"")!==String(p[j][f]??""))]).filter(c=>c[2].length);
-    if(ch.length===1){const [o,n,f]=ch[0];bits.push(n.id+" "+f.slice(0,2).map(v=>({fixedRow:"row",fixedX:"position",gap:"gap after",feeds:"bus duct",ductEnd:"duct end"})[v]||v).join(", ")+(f.length===1&&String(o[f[0]]??"")!==""&&String(n[f[0]]??"")!==""?" "+o[f[0]]+" to "+n[f[0]]:" changed"))}
+    if(ch.length===1){const [o,n,f]=ch[0];bits.push(n.id+" "+f.slice(0,2).map(v=>({fixedRow:"row",fixedX:"position",gap:"gap after",feeds:"bus duct",ductEnd:"duct end",ductBend:"duct run"})[v]||v).join(", ")+(f.length===1&&String(o[f[0]]??"")!==""&&String(n[f[0]]??"")!==""?" "+o[f[0]]+" to "+n[f[0]]:" changed"))}
     else if(ch.length)bits.push(ch.length+" × "+one+" changed");
    });
    const s=xl.settings,t=y.layout.settings,skip=["activeSubstation","substationCount","plantName","projectName","cutoutTotal","widthOutsideCutouts","buildingConfig"];
@@ -64,7 +64,7 @@ function recordStep(){
 function goToStep(i){
  if(stepTimer)recordStep();if(i<0||i>=steps.length||i===stepAt)return;const show=i<stepAt?steps[i+1].at:steps[i].at,{plantName:name,data}=JSON.parse(steps[i].text);
  const said=i<stepAt?"Undone: "+steps[i+1].label:"Redone: "+steps[i].label;stepAt=i;
- if(editSession)finishEdit("Saved in this browser");substationData=data;plantName=name;$("plantName").value=name;$("substationCount").value=data.length;renderSubstations();$("activeSubstation").value=String(Math.min(show,data.length-1));
+ substationData=data;plantName=name;$("plantName").value=name;$("substationCount").value=data.length;renderSubstations();$("activeSubstation").value=String(Math.min(show,data.length-1));
  loadSubstationLayout(Number($("activeSubstation").value));renderSubstations();closeMoveCard();openEdit3d();moveUndo=null;renderSubstationTabs();stepSilent=true;persist();clearTimeout(stepTimer);stepSilent=true;recordStep();showSteps();notify(said,false);
 }
 function showSteps(){
@@ -72,9 +72,21 @@ function showSteps(){
  $("historyList").innerHTML=steps.map((s,i)=>'<div class="rowline'+(i===stepAt?" now":"")+'"><time>'+s.time.toLocaleTimeString()+'</time><div'+(i>stepAt?' class="hint" style="margin:0"':"")+'>'+esc(s.label)+(i===stepAt?' <span class="pill good">Current</span>':"")+'</div>'+(i===stepAt?"":'<button class="btn" type="button" data-step="'+i+'">Go to this</button>')+'</div>').reverse().join("");
 }
 
+/* What to do next, worked out from the project. */
+function renderNextSteps(errors,warnings){
+ const s=readSettings(),fed=(state.transformers||[]).filter(t=>t.feeds).length,open=[],done=[];
+ const step=(ok,text,go,label)=>(ok?done:open).push([ok,text,go,label]);
+ step(state.panels.length>0,state.panels.length?many(state.panels.length,"panel")+" entered":"Add the panels, or import a list","panels","Open Panels");
+ step(!state.txPlaceholder&&(state.transformers||[]).length>0,state.txPlaceholder?"Replace the placeholder transformer and cell sizes with your data":(state.transformers||[]).length?many(state.transformers.length,"transformer")+" entered, "+fed+" with a bus duct":"Add the transformers","transformers","Open Transformers");
+ step(!errors,errors?"Correct "+many(errors,"error"):"No errors in the layout","issuesPage","Open Issues");
+ step(!warnings,warnings?"Check "+many(warnings,"warning"):"No warnings to check","issuesPage","Open Issues");
+ if(!open.length)open.push([false,"Export the drawing and have the clearances checked by an engineer","exportsPage","Open Exports"]);
+ $("dashNext").innerHTML=[...open,...done].map(([ok,t,go,label])=>'<div class="rowline"><span class="pill '+(ok?"good":"pending")+'">'+(ok?"Done":"To do")+'</span><div>'+esc(t)+'</div>'+(ok?"":'<button class="btn" type="button" data-go="'+go+'">'+label+'</button>')+'</div>').join("");
+}
 function renderOverview(){
  const issues=window.currentLayoutIssues||[],list=issues.length?issueRows(issues):'<div class="rowline"><div>No input issues found. Check the engineering clearances before issuing the drawing.</div></div>';
- $("issuesList").innerHTML=list;$("dashIssues").innerHTML=issues.slice(0,8).length<issues.length?issueRows(issues.slice(0,8))+'<div class="rowline"><button class="btn" type="button" data-go="issuesPage">Show all '+issues.length+' issues</button></div>':list;
+ const errors=issues.filter(m=>!isWarning(m)).length,warnings=issues.length-errors;$("issuesCount").textContent=issues.length?many(errors,"error")+", "+many(warnings,"warning")+". Click an issue to go to the place where it is corrected.":"";
+ $("issuesList").innerHTML=list;renderNextSteps(errors,warnings);$("dashIssues").innerHTML=issues.slice(0,8).length<issues.length?issueRows(issues.slice(0,8))+'<div class="rowline"><button class="btn" type="button" data-go="issuesPage">Show all '+issues.length+' issues</button></div>':list;
  const n=document.querySelector('.side-btn[data-side-tab="issuesPage"] .n');n.textContent=issues.length;n.hidden=!issues.length;
  const count=new Map(),colors=categoryColorMap(readSettings());state.panels.forEach(p=>{const t=PanelColors.typeName(p.type);count.set(t,(count.get(t)||0)+1)});
  $("dashCategories").innerHTML=count.size?'<table><tbody>'+[...count].map(([t,c])=>'<tr><td><span class="sw" style="background:'+colors.get(t)+'"></span>'+esc(t)+'</td><td class="r">'+c+'</td></tr>').join("")+'</tbody></table>':'<div class="rowline"><div>No panels yet. Add them on the Panels page, or import a file.</div></div>';
@@ -102,9 +114,9 @@ function initShell(){
  window.addEventListener("popstate",()=>{const p=pageFromHash();if(p)showPage(...p)});
  // The steps and the overview follow every change, wherever it is made.
  const save=saveSubstations,stats=updateStats,sw=switchSubstation;
- saveSubstations=()=>{save();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
- switchSubstation=i=>{if(stepTimer)recordStep();sw(i);stepSilent=true;recordStep()};
- updateStats=(...a)=>{stats(...a);labelFields();decorateTables();renderOverview()};
+ saveSubstations=()=>{save();showSaved();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
+ switchSubstation=i=>{if(stepTimer)recordStep();openedIssues.clear();fixTargets=[];sw(i);stepSilent=true;recordStep()};
+ updateStats=(...a)=>{stats(...a);labelFields();decorateTables();trackIssues();renderOverview()};
 }
 function startShell(){
  window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="PUNEET_CAD_OPEN")return;for(const k in PAGE_VIEWS){const i=PAGE_VIEWS[k].findIndex(v=>v.page===e.data.page);if(i>=0)return showPage(k,i)}});

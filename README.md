@@ -24,7 +24,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - The preview and PDF use the current layout model and refresh when layout inputs change. The PDF is vector-based (not a screenshot), so its linework stays sharp when magnified. It remains a review output, not a substitute for checking the generated DXF/DWG in AutoCAD.
 
 ## Screens and files
-- One menu covers the layout and the cable pages: Project, Layout, Drawings, Cables, Checks and Reports. The top bar has the substations, Edit / Save, Undo / Redo, Import, Export, light or dark, and Help.
+- One menu covers the layout and the cable pages: Project, Layout, Drawings, Cables, Checks and Reports. The top bar has the substations, the save status, Undo / Redo, Import, Export, light or dark, and Help.
 - `app.css` holds the colours, buttons, tables and messages for both parts. Change a colour there once. `layout.css` is for the layout pages only.
 - `shell.js` holds the menu, the page list, the dashboard, the exports list, and undo with the change history. To add a page, add one entry to `MENU`.
 - `ui.js` holds light and dark mode and the in-app messages and questions (`notify`, `ask`).
@@ -39,8 +39,10 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 ## 3D view, colours and height checks
 - The **3D view** page shows the active ECR from the same data as the plan: Floor 1, Floor 3 or the whole building.
 - Navigation follows online maps: drag to move, scroll to zoom at the cursor, right-drag or Ctrl + drag to rotate and tilt. On touch, one finger moves and two fingers zoom and rotate.
-- Panel, gap, aisle and room dimensions appear as you zoom in. Click a panel or a measurement to edit it, then **Save**.
-- On the input pages, **Edit** starts an editing session (clicking a field also does). **Cancel** restores the values from its start. GitHub auto-publishing waits for **Save**.
+- Panel, gap, aisle and room dimensions appear as you zoom in. Click a panel or a measurement to edit it. It saves when you leave the field.
+- Every field saves when you leave it. Undo and Change history go back. GitHub auto-publishing waits for a 20 second pause in the editing.
+- Moving a panel does not shift the others. **Arrange automatically** on the Panels page clears the chosen positions.
+- Transformers stand in cells outside the building. A bus duct may cross panels at right angles, and its run along the building stays in an aisle. Double-click a part of a duct on the plan to move it.
 - **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
 - **Floor** on the Panels page (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
 - **Row** on the Panels page is blank for automatic placement. A typed row keeps the panel there, and the automatic panels leave room for it. **Order** decides the position within the row.
