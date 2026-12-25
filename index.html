@@ -451,17 +451,44 @@ function renderCategoryTable(s,placements){
 /* Editor card in the 3D view. Fields are [key, label, minimum]. Each field saves when you leave it. */
 const ROOM_FIELDS=[["roomX","Room length X",1000],["roomY","Room depth Y",1000],["roomClear","Panel floor clear height",1000],["cellarClear","Cellar clear height",500],["slabThickness","Slab thickness",0],["startX","Start from end wall",0],["cutoutWidth","Cutout width",0],["categoryGap","Gap between categories",1000],["longPanelGap","Gap beside long panels",0],["ahuHeight","AHU height",1]];
 let lastEdit3d=null;
+let press3d=false;["pointerdown","pointerup","pointercancel"].forEach(k=>addEventListener(k,e=>press3d=k==="pointerdown"&&!!e.target.closest?.("#edit3d button"),true));
+/* Bus ducts to one panel: a list in the panel card. Each transformer has one duct, so the list holds transformers. */
+function panelDucts(item,s,geom){
+ const list=(state.transformers||[]).filter(t=>t.feeds===item.id);if(!list.length&&!isFedPanel(item))return "";
+ const feed=txFeed(s,geom),head=list.length?"":' hidden',choices=now=>state.transformers.filter(t=>t.id===now||t.feeds!==item.id).map(t=>[t.id,t.id===now?t.id:t.id+(t.feeds?" (now to "+t.feeds+")":" (no bus duct)")]);
+ const row=(t,i)=>{const now=t?t.id:"",at=t&&feed.find(f=>f.raw===t),auto=at?.target?Math.round(at.mid[0]-at.target.x):"";
+  return '<div class="ductrow"'+(t?"":" data-new-duct hidden")+'><select name="'+(t?"duct"+i:"ductNew")+'" data-duct-from="'+esc(now)+'" aria-label="Transformer of bus duct '+(i+1)+'">'+(t?"":'<option value="">Choose</option>')+choices(now).map(([v,l])=>'<option value="'+esc(v)+'"'+(v===now?" selected":"")+'>'+esc(l)+'</option>').join("")+'<option value="+new">New transformer</option></select>'
+   +(t?'<input type="number" min="0" step="any" name="ductAt'+i+'" data-duct-at="'+esc(now)+'" value="'+esc(t.ductEnd??"")+'" placeholder="Auto: '+auto+'" aria-label="Distance of '+esc(now)+' from the west edge">':'<span class="hint">Spaced automatically</span>')
+   +'<button class="btn" type="button" data-cut="'+(t?esc(now):"new")+'" title="'+(t?"Disconnect. The transformer stays":"Cancel")+'" aria-label="'+(t?"Disconnect "+esc(now):"Cancel")+'">×</button></div>'};
+ return '<fieldset class="ducts"><legend>Bus ducts to this panel: '+list.length+'</legend><p class="said" role="status" data-duct-said hidden></p><div class="ductrow hint"'+head+'><span>From transformer</span><span>From west edge (mm)</span></div>'+(list.length?"":'<p class="hint" data-no-duct>None yet.</p>')+list.map(row).join("")+row(null,list.length)+'<button class="btn add" type="button" data-do="duct">+ Bus duct</button></fieldset>';
+}
+/* Connects the duct of transformer `to` to the panel in place of the duct of `from`; blank means none. The other transformers stay where they are. Returns what was done. */
+function setPanelDuct(item,from,to){
+ const s=readSettings(),list=state.transformers,old=list.find(t=>t.id===from&&t.feeds===item.id);holdTransformers(txFeed(s,calculatePlacements(s)));
+ let t=list.find(q=>q.id===to),msg="Saved.";
+ if(to==="+new"){const like=old||list.find(q=>q.feeds===item.id)||list[0];t=LayoutRules.newTransformer(nextTransformerNo(list));if(like)Object.assign(t,{...like,id:t.id,position:""});else state.txPlaceholder=true;list.push(t);msg=t.id+" added"+(like?" with the sizes of "+like.id:" with placeholder sizes")+"."}
+ else{delete state.txPlaceholder;if(t?.feeds)msg="The bus duct of "+t.id+" moved here from "+t.feeds+"."}
+ const at=old?old.ductEnd:"";if(old)Object.assign(old,{feeds:"",ductEnd:"",ductBend:""});if(t)Object.assign(t,{feeds:item.id,ductEnd:at,ductBend:""});
+ persist();return msg;
+}
+/* The card opens beside the place that was clicked. Drag its title to move it. */
+function placeEdit3d(f){
+ const b=$("stage3d"),at=view3d.point(),w=f.offsetWidth,h=f.offsetHeight,put=(x,y)=>{f.style.left=Math.max(8,Math.min(b.clientWidth-w-8,x))+"px";f.style.top=Math.max(8,Math.min(b.clientHeight-h-8,y))+"px"};
+ if(at)put(at[0]+24+w>b.clientWidth-8?at[0]-w-24:at[0]+24,at[1]-h/3);else put(b.clientWidth,8);
+ f.onpointerdown=e=>{if(!e.target.closest("h3")||e.button)return;e.preventDefault();const dx=e.clientX-f.offsetLeft,dy=e.clientY-f.offsetTop;f.setPointerCapture(e.pointerId);f.onpointermove=m=>put(m.clientX-dx,m.clientY-dy);f.onpointerup=f.onpointercancel=()=>f.onpointermove=null};
+}
 function openEdit3d(kind,id,field,scope){
  const f=$("edit3d");if(!kind){f.hidden=true;return}
  const s=readSettings(),geom=calculatePlacements(s);let title,sub="",fields,get,note="",same=[],item;
+ const cfg=TABLES.panelTable,grid=k=>kind==="panel"&&fieldOf(cfg,k),free=k=>!!grid(k)&&grid(k)[2]!=="number",alone=["id","type","service","fixedX","draw","position"];
  if(kind==="panel"){
-  item=state.panels.find(p=>p.id===id);if(!item)return;const pl=geom.placements.find(p=>p.raw===item),next=geom.placements.find(p=>p.gapFrom===id&&p.floor===pl.floor);
+  item=state.panels.find(p=>p.id===id);if(!item){f.hidden=true;return}const pl=geom.placements.find(p=>p.raw===item);if(!pl){f.hidden=true;view3d.clear();if(item.draw==="No")notify(id+" is no longer drawn. Set Draw to Yes on the Panels page to show it again.",false);return}const next=geom.placements.find(p=>p.gapFrom===id&&p.floor===pl.floor);
   const minGap=next?next.gapMin:0;same=state.panels.filter(p=>PanelColors.typeName(p.type)===PanelColors.typeName(item.type));
   title=id;sub=item.type+" · floor "+pl.floor+", row "+pl.row;
-  fields=[["width","Width",1],["depth","Depth",1],["height","Height",1],["gap","Gap after",0],["front","Front access",0],["rear","Rear access",0],["fixedRow","Row, blank = automatic",1]];
-  get=k=>k==="fixedRow"?LayoutRules.fixedRowOf(item)||"":k==="height"?pl.h:k==="gap"&&next?next.categoryGap:+item[k]||0;
+  fields=allFields(cfg).filter(q=>q[0]!=="order").map(q=>[q[0],q[1],["width","depth","height"].includes(q[0])?1:0]);const gapField=fields.find(q=>q[0]==="gap");
+  get=k=>k==="fixedRow"?LayoutRules.fixedRowOf(item)||"":k==="floor"?LayoutRules.floorOf(item):free(k)?item[k]??(k==="draw"?"Yes":""):k==="height"?pl.h:k==="gap"&&next?next.categoryGap:+item[k]||0;
   if(!next)note="This is the last panel in its row, so its gap has no effect yet.";
-  else if(minGap>0){fields[3][2]=minGap;note="Gap here is at least "+minGap+" mm, set by the category or long-panel rule. Click a room dimension to change those rules."}
+  else if(minGap>0){gapField[2]=minGap;note="Gap here is at least "+minGap+" mm, set by the category or long-panel rule. Click a room dimension to change those rules."}
  }else if(kind==="bus"||kind==="opening"){
   item=(kind==="bus"?state.buses:state.openings).find(p=>p.id===id);if(!item)return;title=id;sub=[item.type,item.wall&&item.wall+" wall"].filter(Boolean).join(" · ");get=k=>+item[k]||0;
   fields=kind==="bus"?[["x","Centre X",0],["y","Centre Y",0],["width","Width",1],["depth","Depth",1],["bottom","Bottom elevation",-1e6],["top","Top elevation",-1e6]]:[["position","Position from wall start",0],["width","Width",1],["height","Height",1]];
@@ -470,25 +497,37 @@ function openEdit3d(kind,id,field,scope){
   same=state.transformers;get=k=>k==="position"?Math.round(fd.c):+item[k]||0;note="Change the side or the panel it feeds on the Transformers page.";
   fields=[["cellWidth","Cell width",1],["cellDepth","Cell depth",1],["cellHeight","Cell height",1],["width","Transformer width",1],["depth","Transformer depth",1],["height","Transformer height",1],["position","Centre along wall",0],["distance","Cell distance from wall",0],["ductWidth","Bus duct width",1],["ductHeight","Bus duct height",1],["ductBottom","Bus duct bottom",0]];
  }else{title="Room and gap rules";fields=ROOM_FIELDS;get=k=>s[k];note="Aisles follow from the room depth, number of rows and cutout width."}
- f.innerHTML='<h3>'+esc(title)+'</h3><div class="hint" style="margin:0">'+esc(sub)+'</div>'+fields.map(([k,l])=>'<label class="row"><span>'+l+(k==="fixedRow"?"":" (mm)")+'</span><input type="number" step="any" name="'+k+'" value="'+get(k)+'"'+(k==="fixedRow"?' placeholder="Auto: '+item.row+'"':"")+'></label>').join("")+(same.length>1?'<label class="toggle3d" style="margin-top:8px"><input type="checkbox" name="all"'+(scope==="all"?" checked":"")+'> Apply changes to all '+same.length+' '+(kind==="tx"?'transformers':esc(item.type)+' panels')+'</label>':"")+(note?'<p class="hint">'+esc(note)+'</p>':"")+'<p class="err" role="alert"></p><p class="hint" role="status" data-saved></p><div class="toolbar" style="margin:8px 0 0"><button class="btn" type="button" data-do="close">Close</button></div>';
- f.hidden=false;f.dataset.for=kind+id;const focus=k=>{const e=f.elements[k];e.focus({preventScroll:true});e.select()};if(field)focus(field);
+ f.innerHTML='<h3>'+esc(title)+'</h3><div class="hint" style="margin:0">'+esc(sub)+'</div>'+'<div class="rows">'+fields.map(([k,l])=>'<label class="row'+(["service"].includes(k)?" wide":"")+'"><span>'+esc(l)+(free(k)&&k!=="fixedX"?"":" (mm)")+'</span>'+(grid(k)?fieldHtml(grid(k),get(k),'name="'+esc(k)+'"',l+" of "+id):'<input type="number" step="any" name="'+k+'" value="'+get(k)+'">')+'</label>').join("")+'</div>'+(kind==="panel"?panelDucts(item,s,geom):"")+(same.length>1?'<label class="toggle3d" style="margin-top:8px"><input type="checkbox" name="all"'+(scope==="all"?" checked":"")+'> Apply changes to all '+same.length+' '+(kind==="tx"?'transformers':esc(item.type)+' panels')+'</label>':"")+(note?'<p class="hint">'+esc(note)+'</p>':"")+'<p class="err" role="alert"></p><p class="hint" role="status" data-saved></p><div class="toolbar" style="margin:8px 0 0"><button class="btn" type="button" data-do="close">Close</button></div>';
+ const moved=f.hidden||f.dataset.for!==kind+id&&!(item&&f._item===item);f._item=item;f.hidden=false;f.dataset.for=kind+id;if(moved)placeEdit3d(f);const focus=k=>{const e=f.elements[k];e.focus({preventScroll:true});e.select?.()};if(field&&f.elements[field])focus(field);
+ const low=$("stage3d").clientHeight-f.offsetHeight-8;if(f.offsetTop>low)f.style.top=Math.max(8,low)+"px";
  f.querySelector("[data-do=close]").onclick=()=>{f.hidden=true;view3d.clear()};
  f.onkeydown=e=>{if(e.key==="Escape"){f.hidden=true;view3d.clear()}};
  f.onsubmit=e=>{e.preventDefault();document.activeElement.blur()};
+  // The card is drawn again with the new values; the field you went to keeps the focus. A button that is being clicked gets its click first.
+ const redraw=(msg="Saved.")=>{const keep=scope==="all"||!!f.elements.all?.checked,run=()=>{if(f.hidden||f.dataset.for!==kind+id)return;if(item?.id&&item.id!==id){id=item.id;view3d.select(kind,id)}
+  const next=f.contains(document.activeElement)?document.activeElement.name:"",typed=next&&f.elements[next]?.matches("input:not([type=checkbox])")?f.elements[next].value:null,adding=f.querySelector("[data-new-duct]")?.hidden===false,down=f.scrollTop;
+  openEdit3d(kind,id,next&&next!=="all"&&next!=="ductNew"?next:undefined,keep?"all":"");if(typed!==null&&f.elements[next])f.elements[next].value=typed;f.scrollTop=down;if(adding)addDuct();f.querySelector("[data-saved]").textContent=msg;const said=f.querySelector("[data-duct-said]");if(said&&msg!=="Saved."){said.textContent=msg;said.hidden=false}};
+  if(press3d)addEventListener("pointerup",()=>setTimeout(run,0),{once:true});else setTimeout(run,0)};
+ const addDuct=()=>{const n=f.querySelector("[data-new-duct]");if(!n)return;n.hidden=false;f.querySelector("[data-no-duct]")?.remove();f.elements.ductNew.focus({preventScroll:true});n.scrollIntoView({block:"nearest"})};
+ f.querySelector("[data-do=duct]")?.addEventListener("click",addDuct);
+ f.querySelectorAll("[data-cut]").forEach(b=>b.onclick=()=>{if(b.dataset.cut==="new"){b.closest(".ductrow").hidden=true;return}setPanelDuct(item,b.dataset.cut,"");redraw(b.dataset.cut+" has no bus duct now. The transformer stays.")});
  f.onchange=e=>{
+  const d=e.target.dataset;
+  if(d.ductFrom!==undefined){if(e.target.value===d.ductFrom)return;const row=e.target.closest(".ductrow");if(d.ductFrom==="")row.hidden=true;f.querySelector(".err").textContent="";redraw(setPanelDuct(item,d.ductFrom,e.target.value));return}
+  if(d.ductAt!==undefined){const v=e.target.value.trim(),max=geom.placements.find(p=>p.raw===item)?.w||+item.width||0,bad=e.target.validity.badInput||v!==""&&!(Number(v)>=0&&Number(v)<=max);f.querySelector(".err").textContent=bad?"Distance from the west edge must be 0 to "+max+" mm, or blank.":"";if(bad)return;const t=state.transformers.find(t=>t.id===d.ductAt);t.ductEnd=v===""?"":Number(v);delete state.txPlaceholder;persist();redraw();return}
   if(e.target.name==="all"){ // ticked after a change: that change goes to the others too
-   const l=lastEdit3d;if(e.target.checked&&l?.for===kind+id){l.vals.filter(([k])=>k!=="position"&&k!=="fixedRow").forEach(([k,v])=>{same.forEach(p=>p[k]=v);if(k==="height"&&kind==="panel")saveSettingMap("categoryHeights",m=>m[PanelColors.typeName(item.type)]=v)});persist();openEdit3d(kind,id,undefined,"all");f.querySelector("[data-saved]").textContent="Saved for all "+same.length+"."}return}
+   const l=lastEdit3d;if(e.target.checked&&l?.for===kind+id){l.vals.filter(([k])=>!alone.includes(k)&&!["fixedRow","floor"].includes(k)).forEach(([k,v])=>{same.forEach(p=>p[k]=v);if(k==="height"&&kind==="panel")saveSettingMap("categoryHeights",m=>m[PanelColors.typeName(item.type)]=v)});persist();openEdit3d(kind,id,undefined,"all");f.querySelector("[data-saved]").textContent="Saved for all "+same.length+"."}return}
+  const idBad=([k])=>k==="id"&&(!f.elements.id.value.trim()?"Enter an ID.":state.panels.some(p=>p!==item&&p.id===f.elements.id.value.trim())?f.elements.id.value.trim()+" is already in the list.":"");
   const rowBad=([k])=>k==="fixedRow"&&f.elements[k].value!==""&&!(Number.isInteger(Number(f.elements[k].value))&&f.elements[k].value>=1&&f.elements[k].value<=geom.rowCount);
-  const changed=fields.filter(([k])=>k==="fixedRow"?f.elements[k].value!==String(get(k)):f.elements[k].value.trim()===""||Number(f.elements[k].value)!==Number(get(k))),bad=changed.find(([k,,min])=>k==="fixedRow"?rowBad([k]):f.elements[k].value.trim()===""||!(Number(f.elements[k].value)>=min));
-  const err=f.querySelector(".err");if(bad){err.textContent=bad[0]==="fixedRow"?"Row must be a whole number from 1 to "+geom.rowCount+", or blank.":bad[1]+(bad[2]>-1e6?" must be "+bad[2]+" mm or more.":" needs a number.");return}
+  const changed=fields.filter(([k])=>free(k)?f.elements[k].value!==String(get(k)):f.elements[k].value.trim()===""||Number(f.elements[k].value)!==Number(get(k))),bad=changed.find(([k,,min])=>k==="fixedRow"?rowBad([k]):k==="id"?idBad([k]):k==="fixedX"?f.elements[k].value!==""&&!(Number(f.elements[k].value)>=0):free(k)?false:f.elements[k].value.trim()===""||!(Number(f.elements[k].value)>=min));
+  const err=f.querySelector(".err");if(bad){err.textContent=bad[0]==="id"?idBad(bad):bad[0]==="fixedRow"?"Row must be a whole number from 1 to "+geom.rowCount+", or blank.":bad[1]+(bad[2]>-1e6?" must be "+bad[2]+" mm or more.":" needs a number.");return}
   err.textContent="";if(!changed.length)return;
-  const vals=changed.map(([k])=>[k,k==="fixedRow"&&f.elements[k].value===""?"":Number(f.elements[k].value)]);
+  const vals=changed.map(([k])=>[k,free(k)?["fixedRow","fixedX","floor"].includes(k)&&f.elements[k].value!==""?Number(f.elements[k].value):f.elements[k].value.trim():Number(f.elements[k].value)]);
   lastEdit3d={for:kind+id,vals};if(kind==="room"){vals.forEach(([k,v])=>$(k).value=v);storeSettings();renderSubstations();persist()}
   else{const all=!!f.elements.all?.checked;vals.forEach(([k,v])=>{
-    if(k==="fixedRow"){(all?same:[item]).forEach(p=>{const why=movePanelByTable(p,k,v);if(why)notify(why,true)});return}
+    if(free(k)){(all&&!alone.includes(k)&&!k.startsWith(OWN)?same:[item]).forEach(p=>{const why=setField(cfg,p,k,v);if(why)notify(why,true)});return}
     (all&&k!=="position"?same:[item]).forEach(p=>p[k]=v);if(kind==="tx")delete state.txPlaceholder;if(all&&k==="height"&&kind==="panel")saveSettingMap("categoryHeights",m=>m[PanelColors.typeName(item.type)]=v)});persist()}
-  // The card is drawn again with the new values; the field you went to keeps the focus.
-  const keep=scope==="all"||!!f.elements.all?.checked;setTimeout(()=>{if(f.hidden||f.dataset.for!==kind+id)return;const next=f.contains(document.activeElement)?document.activeElement.name:"",typed=next&&f.elements[next]?.type==="number"?f.elements[next].value:null;openEdit3d(kind,id,next&&next!=="all"?next:undefined,keep?"all":"");if(typed!==null&&f.elements[next])f.elements[next].value=typed;f.querySelector("[data-saved]").textContent="Saved."},0);
+  redraw();
  };
 }
 /* Every field saves when you leave it. Undo and Change history go back. */

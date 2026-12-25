@@ -54,11 +54,13 @@
     the checkHeights model plus {colors:Map, geom, bad:Set of ids, show:{walls,cellar,tx,bus,labels,dims,all,floor}}.
     show.floor (1 or 3) is the floor drawn at level 0; show.all draws the whole building instead. */
  function create(box,note,getModel,onEdit){
-  const wrap=document.createElement("div"),tags=document.createElement("div");wrap.className="wrap3d";tags.className="tags3d";wrap.append(tags);box.prepend(wrap);
+  const wrap=document.createElement("div"),tags=document.createElement("div");wrap.className="wrap3d";tags.className="tags3d";wrap.append(tags);box.prepend(wrap);const tip=document.createElement("div");tip.className="tip3d";tip.hidden=true;box.append(tip);
   let items=[],pool=new Map(),selKey="",hover=null,sc,cam,ctl,ren,world,pick=[],walls=[],sel=null,raf=0,M=null,dirty=true,busy=false,started=false,T;
   const mat=(c,o=1)=>new T.MeshLambertMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o===1});
   // Plan x,y (origin south-west) and elevation z in metres; three.js has y up and north = -z.
   const cube=(x,y,z,w,d,h,m,par=world)=>{const b=new T.Mesh(new T.BoxGeometry(Math.max(w,.001),Math.max(h,.001),Math.max(d,.001)),m);b.position.set(x+w/2,z+h/2,-(y+d/2));par.add(b);return b};
+  /* Base, plinths and floor slabs: see-through light grey, the same from above and below, so without shading. */
+  const clear=(o=.3)=>new T.MeshBasicMaterial({color:"#dfe4e8",transparent:true,opacity:o,depthWrite:false});
   const lines=(pts,c,o=1)=>{if(!pts.length)return;const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pts,3));world.add(new T.LineSegments(g,new T.LineBasicMaterial({color:c,transparent:o<1,opacity:o})))};
   const boxEdges=(x,y,w,d,z0,z1)=>{const X=x+w,a=-y,b=-(y+d);return [x,z1,a,X,z1,a,X,z1,a,X,z1,b,X,z1,b,x,z1,b,x,z1,b,x,z1,a,x,z0,a,x,z1,a,X,z0,a,X,z1,a,x,z0,b,x,z1,b,X,z0,b,X,z1,b]};
   function label(t,x,y,z,bg=""){if(M.show.labels)items.push({key:"n"+t+x+y+z,text:t,pos:new T.Vector3(x,z,-y),cls:"name",bg,pri:1})}
@@ -79,12 +81,12 @@
     const xs=[...new Set([0,len,...qs.flatMap(q=>[q.a,q.b])])].sort((a,b)=>a-b);
     xs.slice(1).forEach((b,i)=>{const a=xs[i];let up=0;qs.filter(q=>q.a<b&&q.b>a).sort((q,r)=>q.z0-r.z0).forEach(q=>{seg(a,b,up,q.z0);up=Math.max(up,q.z1)});seg(a,b,up,h)});
     qs.filter(q=>!q.o.hole).forEach(q=>{const n0=g.children.length;seg(q.a,q.b,q.z0,q.z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)})})};
-   const conc=mat("#c9cdd0"),side={S:"South",N:"North",E:"East",W:"West"};
+   const conc=clear(.4),side={S:"South",N:"North",E:"East",W:"West"};
    slab(0,conc,true);
-   if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,mat("#9aa1a6"));if(show.walls)for(const k in side)wall(k,-t-C,C,[],mat("#d9d3c7"));label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
+   if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,clear());if(show.walls)for(const k in side)wall(k,-t-C,C,[],mat("#d9d3c7"));label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
    const holes=(floor,k)=>feed.filter(f=>f.opening&&f.floor===floor&&f.side===side[k]).map(f=>({...f.opening,hole:true}));
    if(show.walls){const wm=mat("#f3f1ec");for(const k in side)wall(k,0,H,[...(base===1?openings.filter(o=>o.wall===side[k]):[]),...holes(base,k)],wm)}
-   const trim=[],edge=[],badEdge=[],door=[],runs=[];
+   const trim=show.cellar?boxEdges(-1,-1,L+2,W+2,-t-C-.15,-t-C):[],edge=[],badEdge=[],door=[],runs=[];
    placements.filter(p=>show.all?p.floor===1||g3:p.floor===base).forEach(p=>{const z0=p.floor===base?0:f3,x=m(p.x),y=m(p.y),w=m(p.w),d=m(p.d),z=m(p.h),b=cube(x+.006,y,z0,w-.012,d,z,mat(colors.get(p.type)||"#8fa3b0"));
     b.userData.edit=["panel",p.id];pick.push(b);
     p.box={x,y,w,d,z0,z1:z0+z,f:p.frontDir==="+y"?y+d:y};
@@ -97,7 +99,7 @@
    let lift=0;runs.forEach((r,i)=>{const q=runs[i-1];lift=q&&q.r===r.r&&q.f===r.f&&Math.abs((r.x0+r.x1)-(q.x0+q.x1))/2<L*.12?lift+1.3:0;label(r.t+(r.n>1?" × "+r.n:""),(r.x0+r.x1)/2,r.y,r.z+.5+lift)});
    if(show.bus&&base===1)buses.forEach(b=>{const q=busBox(b),h=m(q.z1-q.z0);if(h<=0||!q.w||!q.d)return;const c=cube(m(q.x),m(q.y),m(q.z0),m(q.w),m(q.d),h,mat("#5b4632"));c.userData.edit=["bus",b.id];pick.push(c);if(bad.has(b.id))badEdge.push(...boxEdges(m(q.x),m(q.y),m(q.w),m(q.d),m(q.z0),m(q.z1)));label(b.id||"Bus duct",m(b.x),m(b.y),m(q.z1)+.8,"#5b4632")});
    shown.forEach(f=>{const id=["tx",f.id],x=m(f.x),y=m(f.y),w=m(f.pw),d=m(f.pd),h=m(f.h),red=bad.has(f.id);if(!w||!d||!h)return;
-    const K=f.cell,kx=m(K.x),ky=m(K.y),kw=m(K.w),kd=m(K.d),kh=m(K.h);cube(Math.min(x,kx)-.1,Math.min(y,ky)-.1,ground-.12,Math.max(w,kw)+.2,Math.max(d,kd)+.2,.12,mat("#b4babf"));
+    const K=f.cell,kx=m(K.x),ky=m(K.y),kw=m(K.w),kd=m(K.d),kh=m(K.h);cube(Math.min(x,kx)-.1,Math.min(y,ky)-.1,ground-.12,Math.max(w,kw)+.2,Math.max(d,kd)+.2,.12,clear());
     const put=(...a)=>{const c=cube(...a);c.userData.edit=id;pick.push(c);return c};
     put(x,y,ground,w,d,h,mat("#6f8f7a"));f.box={x,y,w,d,z0:ground,z1:ground+h};
     // The cell: see-through walls, open at the top.
@@ -113,7 +115,7 @@
    lines(trim,"#101820",.7);
    M.dim.top=show.all?rf:H;
    const ab=ahuBox(s),cellarZ=show.cellar?-t-C:null,ahuZ=(show.all?{"Floor 1":0,"Ground":cellarZ,"Roof":rf,"Floor 2":g3?f2:null,"Floor 3":g3?f3:null}:base===3?{"Floor 3":0,"Floor 2":cellarZ}:{"Floor 1":0,"Ground":cellarZ})[s.ahuLevel];
-   if(show.all){const gl=mat("#aeb9c2",.38),lv=g3?[f2,f3,rf]:[rf];
+   if(show.all){const gl=clear(),lv=g3?[f2,f3,rf]:[rf];
     if(g3){slab(f2,gl,false);slab(f3,gl,true);label("Floor 2: cable cellar, "+fmt(s.cellarClear)+" mm clear",0,0,f2+C/2,"#41505c");label("Floor 3",0,0,f3+H/2,"#41505c")}
     slab(rf,gl,false);label("Roof",0,0,rf+.3,"#41505c");lv.forEach(z=>lines(boxEdges(0,0,L,W,0,z),"#41505c"))}
    if(ab&&ahuZ!=null){const h=m(s.ahuHeight),c=cube(m(ab.x),m(ab.y),ahuZ,m(ab.w),m(ab.d),h,mat("#8f80bd"));c.userData.edit=["room","room","ahuHeight"];pick.push(c);if(bad.has("AHU"))badEdge.push(...boxEdges(m(ab.x),m(ab.y),m(ab.w),m(ab.d),ahuZ,ahuZ+h));label("AHU",m(ab.x+ab.w/2),m(ab.y+ab.d/2),ahuZ+h+.4,"#5d4f8d")}
@@ -176,6 +178,14 @@
   }
   const mark=()=>pick.forEach(o=>{const on=selKey&&o.userData.edit.slice(0,2).join("|")===selKey;o.material.emissive.set(on?"#4a4a4a":o===hover?"#262626":0)});
   function edit(e){selKey=e?e.slice(0,2).join("|"):"";mark();draw();onEdit(...(e||[]))}
+  // The name of the item under the mouse, beside the cursor.
+  let point=null;
+  function showTip(id,e){
+   const [kind,name]=id||[],p=kind==="panel"&&M.placements.find(p=>p.id===name),f=kind==="tx"&&M.feed.find(f=>f.id===name),q=kind==="bus"?M.buses.find(b=>b.id===name):kind==="opening"&&M.openings.find(o=>o.id===name);tip.hidden=!(p||f||q);if(tip.hidden)return;
+   const more=p?[p.type,p.raw?.service,fmt(p.w)+" x "+fmt(p.d)+" x "+fmt(p.h)+" mm"]:f?[f.raw.rating||"Transformer",f.target?"Bus duct to "+f.target.id:""]:[q.type,q.service||q.wall&&q.wall+" wall"];
+   tip.replaceChildren(...[name||"No ID",...more.filter(Boolean)].map((t,i)=>{const l=document.createElement(i?"span":"b");l.textContent=t;return l}));
+   const b=box.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;tip.style.left=(x+16+tip.offsetWidth>b.width?Math.max(4,x-tip.offsetWidth-10):x+16)+"px";tip.style.top=(y+18+tip.offsetHeight>b.height?y-tip.offsetHeight-10:y+18)+"px";
+  }
   // Zoom about a screen point, as in online maps: whatever is under the cursor stays under it.
   function zoomAt(f,cx,cy){
    if(!ren)return;const b=wrap.getBoundingClientRect(),r=new T.Raycaster();r.setFromCamera(new T.Vector2(cx==null?0:(cx-b.left)/b.width*2-1,cy==null?0:1-(cy-b.top)/b.height*2),cam);
@@ -224,10 +234,12 @@
    sc=new T.Scene();sc.background=new T.Color("#dfe5e9");cam=new T.PerspectiveCamera(38,1,.1,2500);ctl=new T.MapControls(cam,wrap);wrap.style.touchAction="none";ctl.maxPolarAngle=Math.PI*.62;ctl.minDistance=1.5;ctl.addEventListener("change",draw);setMode();wrap.addEventListener("pointerdown",()=>cancelAnimationFrame(glide));
    sc.add(new T.HemisphereLight(0xffffff,0x9aa4ad,.75));const sun=new T.DirectionalLight(0xffffff,.55);sun.position.set(-30,60,45);sc.add(sun);
    const ray=new T.Raycaster(),at=e=>{const b=wrap.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);return ray.intersectObjects(pick.filter(o=>o.parent.visible),false)[0]?.object};
-   let down;wrap.addEventListener("pointerdown",e=>down=e.button?null:{x:e.clientX,y:e.clientY,tag:e.target.closest(".tag3d")?._it?.edit});
-   wrap.addEventListener("pointerup",e=>{const d=down;down=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;edit(d.tag||at(e)?.userData.edit)});
+   let down;wrap.addEventListener("pointerdown",e=>{tip.hidden=true;down=e.button?null:{x:e.clientX,y:e.clientY,tag:e.target.closest(".tag3d")?._it?.edit}});
+   wrap.addEventListener("pointerup",e=>{const d=down;down=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;const b=box.getBoundingClientRect();point=[e.clientX-b.left,e.clientY-b.top];edit(d.tag||at(e)?.userData.edit)});
    tags.addEventListener("click",e=>{const it=e.target.closest(".tag3d")?._it;if(it?.edit&&e.detail===0)edit(it.edit)}); // keyboard
-   wrap.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")return;const o=e.target.closest(".tag3d")?null:at(e);wrap.style.cursor=o?"pointer":"";if(o!==hover){hover=o;mark();draw()}});
+   wrap.addEventListener("pointermove",e=>{if(e.buttons||e.pointerType==="touch")return;const o=e.target.closest(".tag3d")?null:at(e);wrap.style.cursor=o?"pointer":"";if(o!==hover){hover=o;mark();draw()}
+    const id=o?.userData.edit||e.target.closest(".tag3d")?._it?.edit;showTip(id,e)});
+   wrap.addEventListener("pointerleave",()=>{tip.hidden=true;if(hover){hover=null;mark();draw()}});
    wrap.addEventListener("wheel",e=>{e.preventDefault();e.stopImmediatePropagation();const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);zoomAt(Math.exp(Math.max(-240,Math.min(240,d))*.0016),e.clientX,e.clientY)},{capture:true,passive:false});
    wrap.addEventListener("dblclick",e=>zoomAt(.5,e.clientX,e.clientY));
   }
@@ -239,7 +251,7 @@
    busy=false;
   }
   new ResizeObserver(()=>{if(dirty&&box.clientWidth)refresh();else draw()}).observe(box);
-  return {refresh,view,zoom:zoomAt,angles:()=>ren?angles():null,aim,aimTo,drag:m=>{mode=m;setMode()},set onTurn(f){onTurn=f},clear:()=>{selKey="";mark();draw()}};
+  return {refresh,view,zoom:zoomAt,point:()=>point,select:(k,id)=>{selKey=k+"|"+id;mark();draw()},angles:()=>ren?angles():null,aim,aimTo,drag:m=>{mode=m;setMode()},set onTurn(f){onTurn=f},clear:()=>{selKey="";mark();draw()}};
  }
  /* The rotate control. Drag the ring to turn, drag the building to turn and tilt, move the slider to tilt. Shift gives steps of 15 degrees. */
  function turnDial(box,v){

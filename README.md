@@ -28,7 +28,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - `app.css` holds the colours, buttons, tables and messages for both parts. Change a colour there once. `layout.css` is for the layout pages only.
 - `shell.js` holds the menu, the page list, the dashboard, the exports list, and undo with the change history. To add a page, add one entry to `MENU`.
 - `ui.js` holds light and dark mode and the in-app messages and questions (`notify`, `ask`).
-- `grid.js` holds the Excel-style tables: their columns, new rows, paste, own columns and the toolbar. Every table with fields to edit uses this look, also new ones. The cable pages have the same look in `cableTools` of `cable-scheduling.html`.
+- `grid.js` holds the Excel-style tables: their columns, new rows, paste, own columns and the toolbar. Every table with fields to edit uses this look, also new ones. The cable pages have the same look in `cableTools` of `cable-scheduling.html`, and `cable-cells.js` gives them the Excel keys, selection and fill.
 - `tables.js` holds search, filters, bulk edit and keyboard movement in the layout tables, and the links from an issue to its field. A new check calls `say(message, where)` in `updateStats`, so that it gets a link.
 - `sheet.js` adds the Excel keys to the tables of `grid.js`: moving with the arrow keys, selecting, copy, cut, clear and fill. It reads the columns from `TABLES` in `grid.js`, so a new layout table is listed only there.
 - `cable-scheduling.html` holds the cable pages. The app shows it in a frame and tells it which page to open. Opening it directly leads to the app.

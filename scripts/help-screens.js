@@ -54,6 +54,7 @@ const SHOTS={
  "drag-transformer":async t=>t.drag(await t.dom('[data-body="3"]'),await t.at(48000,30000)),
  "duct-end":async t=>{const q=await t.panel("PMCC-04");await t.drag(await t.dom('[data-duct="1"]'),await t.at(q.x+1500,q.y))},
  "duct-move":async t=>{const a=await t.p.evaluate(()=>{const f=txFeed(readSettings(),calculatePlacements(readSettings()))[5];return [f.cx-1500,f.bend]});await t.p.mouse.dblclick(...await t.at(...a));await t.p.waitForTimeout(500);await t.drag(await t.at(...a),await t.at(a[0],5800))},
+ "panel-ducts":async t=>{await t.stage("overview");await t.p.evaluate(()=>{setPanelDuct(state.panels.find(p=>p.id==="PMCC-01"),"","TR-02");openEdit3d("panel","PMCC-01")});await t.p.waitForTimeout(300);await t.p.locator("#edit3d .ducts").scrollIntoViewIfNeeded();await t.mark("#edit3d .ducts")},
  "duct-quantity":async t=>{await t.tab("transformers");const i=await t.p.locator("#lineupDuctTable tbody tr").evaluateAll(r=>r.findIndex(x=>/^PMCC/.test(x.textContent)));await t.p.fill('[data-lineup="'+i+'"]',"5");await t.p.keyboard.press("Tab");await t.mark("#lineupDuctTable")},
  "wall-openings":async t=>{await t.tab("transformers");await t.mark("#ductOpeningTable")},
  "other-ducts":async t=>{await t.tab("busducts");await t.p.click("#addBus");await t.mark("#addBus","#busTable")},
@@ -61,6 +62,7 @@ const SHOTS={
  "3d-rotate":async t=>{await t.stage();await t.p.evaluate(()=>view3d.aim(40,45));await t.p.waitForTimeout(400);await t.mark("#turn3d")},
  "3d-views":async t=>{await t.stage("aisle");await t.mark('[data-view3d="overview"]','[data-view3d="aisle"]','[data-view3d="cellar"]')},
  "3d-show":async t=>{await t.p.evaluate(()=>movePanels(["IMCC-01","IMCC-02"],{ecr:0,floor:3,row:2}));await t.stage();await t.p.check("#show3d-all");await t.p.waitForTimeout(900);await t.mark("#show3d-floor","label:has(#show3d-all)")},
+ "3d-hover":async t=>{await t.stage("row1");const b=await t.p.locator("#stage3d").boundingBox();for(let y=.35;y<.8;y+=.05)for(let x=.25;x<.7;x+=.06){await t.p.mouse.move(b.x+b.width*x,b.y+b.height*y);if(await t.p.isVisible(".tip3d")&&/mm$/.test(await t.p.locator(".tip3d").textContent())){await t.p.locator(".tip3d").evaluate(e=>e.style.pointerEvents="auto");await t.mark(".tip3d");return}}throw Error("no panel found")},
  "3d-edit":async t=>{await t.stage("row1");await t.p.evaluate(()=>openEdit3d("panel","33KV-03","width"));await t.mark("#edit3d")},
  heights:async t=>{await t.tab("view3d");await t.p.evaluate(()=>{$("roomClear").value=4000;$("roomClear").dispatchEvent(new Event("change"))});await t.mark("#roomClear","#cellarClear","#heightStatus")},
  pdf:async t=>{const [d]=await Promise.all([t.p.waitForEvent("download"),t.p.click("#exportA3Pdf")]),f=path.join(os.tmpdir(),"help-sheet-"+process.pid);await d.saveAs(f+".pdf");execFileSync("pdftoppm",["-r","150","-f","1","-l","1","-singlefile","-png",f+".pdf",f]);
@@ -76,6 +78,7 @@ const SHOTS={
  "cable-equipment":cable("equipment",0,".side-btn.active"),
  "cable-feeders":cable("feeders",0,"#cableSchedulingFrame"),
  "cable-scheduling":cable("cables",0,"#subTabs"),
+ "cable-fill":async t=>{await cable("cables",0,"#subTabs")(t);const f=t.p.frameLocator("#cableSchedulingFrame"),c=i=>f.locator('[data-edit-row="'+i+'"][data-edit-field="Route_ID"]');await t.p.evaluate(()=>document.querySelectorAll("[data-mark]").forEach(m=>m.remove()));await c(1).click();await t.p.keyboard.type("R-01");await t.p.keyboard.press("ArrowDown");await t.p.keyboard.press("ArrowUp");await t.p.keyboard.press("Control+c");const h=await f.locator(".fillh").boundingBox(),e=await c(7).boundingBox();await t.p.mouse.move(h.x+3,h.y+3);await t.p.mouse.down();await t.p.mouse.move(e.x+20,e.y+10,{steps:5});await t.p.mouse.up();await t.p.waitForTimeout(200)},
  "cable-bulk":async t=>{await cable("cables",0,"#subTabs")(t);const f=t.p.frameLocator("#cableSchedulingFrame");await t.p.evaluate(()=>document.querySelectorAll("[data-mark]").forEach(m=>m.remove()));await f.locator("#cableSearch").fill("samp-jb-00");await f.locator("thead .pickall").check();await f.locator(".bulk select").selectOption("Route_ID");await f.locator(".bulk input").fill("R-01");await f.locator("#cableTools").evaluate(e=>{e.style.outline="3px solid #e8590c";e.style.outlineOffset="1px"})},
  "cable-routes":cable("routes",0,"#subTabs"),
  "cable-trays":cable("trays",0,"#subTabs"),
