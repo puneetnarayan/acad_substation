@@ -1,0 +1,40 @@
+/* Shared look of the layout app (index.html) and the cable pages (cable-scheduling.html).
+   Change colours here. The drawings themselves always stay on a white sheet. */
+:root{--bg:#f4f6f8;--card:#fff;--side:#eaeef2;--line:#d5dde4;--line2:#e6ebef;--field:#8b98a5;--ink:#1b2733;--mute:#566573;--acc:#2f5f8a;--accsoft:#d6e5f1;--accline:#a9c5dc;--good:#1d6b45;--goodbg:#dcefe4;--warn:#7d5200;--warnbg:#fbecc8;--bad:#a12d22;--badbg:#fae3e0;--head:#eef2f5;--hover:#dfe6ec;--shadow:0 6px 22px #0003;
+/* names used by the older inline styles */
+--navy:var(--ink);--blue:var(--acc);--muted:var(--mute);--white:var(--card);--cyan:var(--accsoft);color-scheme:light}
+[data-theme=dark]{--bg:#12181e;--card:#1b232b;--side:#161d24;--line:#303c47;--line2:#27323c;--field:#647482;--ink:#e6ecf1;--mute:#a3b1bd;--acc:#8fc0e8;--accsoft:#24405a;--accline:#3b6084;--good:#8ad5ad;--goodbg:#1d3b2c;--warn:#f0cb79;--warnbg:#42351a;--bad:#f3a79e;--badbg:#48231f;--head:#222c35;--hover:#24303a;--shadow:0 6px 22px #000a;color-scheme:dark}
+*{box-sizing:border-box}[hidden],.hidden{display:none!important}
+body{margin:0;font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+button,select,input,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+h1{font-size:18px;font-weight:650;margin:0}h2{font-size:14px;font-weight:650;margin:0 0 8px}h3{font-size:14px;font-weight:650;margin:0 0 6px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Buttons, status and text */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:4px 10px;min-height:30px;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--hover)}.btn.primary{background:var(--accsoft);border-color:var(--accline);color:var(--acc);font-weight:600}.btn.primary:hover{border-color:var(--acc)}.btn.danger{color:var(--bad)}.btn:disabled{opacity:.45;cursor:default}.btn.icon{padding:4px 7px}
+.toolbar,.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.toolbar{margin-bottom:8px}.sp{flex:1}
+.hint,.muted{color:var(--mute)}.hint{margin:6px 0 0}.hint.error{color:var(--bad)}.hint.warning{color:var(--warn)}
+.status{padding:7px 10px;border-radius:7px;background:var(--goodbg);color:var(--good);margin:8px 0 0}.status.warning{background:var(--warnbg);color:var(--warn)}.status.error{background:var(--badbg);color:var(--bad)}
+.pill{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:600;background:var(--head);color:var(--mute);white-space:nowrap}.pill.good{background:var(--goodbg);color:var(--good)}.pill.pending{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}
+
+/* Page blocks */
+.top{display:flex;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap}.top p{margin:0;color:var(--mute)}
+.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:12px;min-width:0}.panel .panel{background:none;margin:12px 0 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}.split>*{min-width:0}
+.field{min-width:0}.field label{display:block;color:var(--mute);margin-bottom:3px}
+.field input,.field select,.field textarea,td input,td select,.row input,.row select,.bar3d select{border:1px solid var(--field);background:var(--card);border-radius:5px;padding:3px 7px;min-height:28px}
+.field input,.field select,.field textarea{width:100%}input[readonly]{border-style:dashed;color:var(--mute)}
+.field input:hover,.field select:hover,td input:hover,td select:hover,.row input:hover,.row select:hover{border-color:var(--acc)}
+details.compact-details{margin-top:9px}details.compact-details summary{color:var(--mute)}
+
+/* Tables */
+.table-wrap{overflow:auto;border:1px solid var(--line2);border-radius:7px}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap}
+th{position:sticky;top:0;z-index:2;background:var(--head);text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line)}td{padding:4px 8px;border-bottom:1px solid var(--line2)}tbody tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--hover)}
+td input,td select{width:100%;min-width:76px}td input[type=number]{min-width:74px;text-align:right}td input[type=color]{width:38px;min-width:38px;height:26px;min-height:0;padding:2px}td .btn{padding:1px 8px;min-height:26px}
+
+/* Messages and questions, in place of browser pop-ups */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:10001;display:grid;gap:8px;width:min(400px,calc(100vw - 32px))}
+.toast{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px;box-shadow:var(--shadow);padding:9px 8px 9px 12px}.toast div{flex:1;white-space:pre-line;overflow-wrap:anywhere}.toast.bad{border-left-color:var(--bad)}.toast button{border:0;background:none;padding:0 6px;font-size:16px;line-height:1.2;color:var(--mute)}
+dialog.ask{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);padding:16px;width:min(430px,calc(100vw - 32px))}dialog.ask::backdrop{background:#0b141c80}dialog.ask p{margin:0 0 14px;white-space:pre-line}dialog.ask input{width:100%;border:1px solid var(--field);background:var(--card);border-radius:5px;padding:5px 8px;margin-bottom:14px}dialog.ask .toolbar{justify-content:flex-end;margin:0}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}}@media(max-width:480px){.grid{grid-template-columns:1fr}}

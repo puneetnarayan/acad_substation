@@ -1,5 +1,5 @@
 /**
- * ACAD Substation Cloudflare R2 storage API.
+ * Puneet_CAD Substation Cloudflare R2 storage API.
  * Bind an R2 bucket named PROJECTS and set STORAGE_TOKEN as a Worker secret.
  */
 const cors = {
@@ -64,7 +64,7 @@ export default {
         const body=await request.arrayBuffer();
         if(!body.byteLength) return json({error:"The uploaded workbook is empty."},400);
         if(body.byteLength>25*1024*1024) return json({error:"Workbook exceeds the 25 MB limit."},413);
-        await env.PROJECTS.put(key,body,{httpMetadata:{contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},customMetadata:{plant,updatedAt:new Date().toISOString(),purpose:"ACAD Substation input workbook"}});
+        await env.PROJECTS.put(key,body,{httpMetadata:{contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},customMetadata:{plant,updatedAt:new Date().toISOString(),purpose:"Puneet_CAD Substation input workbook"}});
         return json({ok:true,plant,key,bytes:body.byteLength});
       }
       return json({error:"Method not allowed."},405);

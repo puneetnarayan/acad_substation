@@ -1,5 +1,5 @@
-;;; ACAD_SUBSTATION layout generator. Units: millimetres.
-;;; Load with APPLOAD, run ACAD_SUBSTATION, then select the panels CSV exported by the app.
+;;; Puneet_CAD substation layout generator. Units: millimetres.
+;;; Load with APPLOAD, run PUNEET_CAD, then select the panels CSV exported by the app.
 ;;; Draws the room, cutouts and panels of each floor. Panels go to the X_mm / Y_mm positions
 ;;; calculated by the app, on one layer per panel type. Floor 3 is drawn above floor 1.
 ;;; Doors, bus ducts, wall openings, AHU and transformers are in the app's DXF export only.
@@ -61,7 +61,7 @@
     (acs:text (- roomX 6000.0) (+ y (/ cutW 2.0)) 180.0 (strcat "CUTOUT " (itoa (+ i 1))) "CUTOUT")
     (setq i (+ i 1))))
 
-(defun c:ACAD_SUBSTATION (/ path fh head line row id typ x y w d flr oy lay
+(defun c:PUNEET_CAD (/ path fh head line row id typ x y w d flr oy lay
                             roomX roomY rows cutN cutW n1 n3 skipped)
   (setq path (getfiled "Select the panels CSV exported by the app" "" "csv" 0))
   (cond
@@ -103,5 +103,7 @@
          (princ (strcat "\nPanels drawn: floor 1: " (itoa n1) ", floor 3: " (itoa n3)
                         ". Not drawn: " (itoa skipped) ". Check the geometry before use."))))))
   (princ))
-(princ "\nLoaded. Run ACAD_SUBSTATION.")
+;; The earlier command name still works.
+(defun c:ACAD_SUBSTATION () (c:PUNEET_CAD))
+(princ "\nLoaded. Run PUNEET_CAD.")
 (princ)

@@ -3,73 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123a5a">
-  <title>Cable Scheduling & Tray Allocation</title>
+  <title>Puneet_CAD: cable pages</title>
+  <script>/* These pages are shown inside the layout app, which has the menu. */if(window.parent===window)location.replace('index.html#cables')</script>
+  <link rel="stylesheet" href="app.css"><script src="ui.js"></script>
   <style>
-    :root{--navy:#425c76;--blue:#8db9d1;--pale:#edf4f8;--line:#dce5eb;--ink:#344657;--muted:#7a8997;--orange:#fce4d6;--green:#e3f1e7;--white:#fff;--lav:#f0eef9;--mint:#eaf5ef}
-    *{box-sizing:border-box}body{margin:0;font:13px/1.35 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#f7f9fb}
-    .app{min-height:100vh;display:flex}.sidebar{width:224px;flex:0 0 224px;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;transition:width .2s,flex-basis .2s;position:sticky;top:0;height:100vh;overflow:auto}
-    .sidebar.collapsed{width:58px;flex-basis:58px}.side-head{height:54px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
-    button{font:inherit;cursor:pointer}.icon-btn{border:1px solid var(--line);background:#f8fafc;border-radius:7px;width:30px;height:30px;font-size:16px;color:var(--navy);flex-shrink:0}.brand{font-weight:750;color:var(--navy);white-space:nowrap;font-size:13px}.pin{margin-left:auto;font-size:14px}.sidebar.collapsed .brand,.sidebar.collapsed .pin,.sidebar.collapsed .nav-label,.sidebar.collapsed .nav-group-title{display:none}
-    .nav{padding:7px}.nav-group-title{font-size:9px;letter-spacing:1px;color:#91a0ac;padding:10px 8px 4px;text-transform:uppercase}.nav-item{display:flex;align-items:center;gap:9px;padding:8px 8px;border-radius:7px;color:#526577;text-decoration:none;margin:1px 0;white-space:nowrap;font-size:12px}.nav-item:hover,.nav-item.active{background:#edf4f8;color:#425c76;font-weight:650}.nav-item[href="#cableScheduling"],.nav-item[data-page="Cable Schedule"]{background:#34485c;color:#fff;font-weight:800}.nav-item[href="#cableScheduling"]:hover,.nav-item[data-page="Cable Schedule"]:hover{background:#263747;color:#fff}.nav-icon{width:20px;text-align:center;font-size:15px;flex-shrink:0}.side-foot{margin-top:auto;padding:10px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
-    .main{min-width:0;flex:1}.topbar{height:54px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:10px}.eyebrow{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}.top-title{font-size:16px;font-weight:750;color:var(--navy)}.status{border:1px solid #e6e0cf;background:#fbf7ed;color:#8a7a56;padding:4px 8px;border-radius:18px;font-size:10px;white-space:nowrap}
-    .content{padding:16px;max-width:1800px;margin:auto}.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.page-head h1{margin:0 0 2px;color:var(--navy);font-size:20px}.page-head p{margin:0;color:var(--muted);font-size:11px}.actions{display:flex;gap:5px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px;color:var(--navy);font-size:11px;font-weight:600}.btn:hover{background:#f0f5f8}.btn.primary{background:#dcebf4;color:#385a73;border-color:#c9dce8}
-    .flagged-cell{background:#fce4d6!important;color:#8b2f20;font-weight:600}.flagged-cell::after{content:" ⚑";font-size:9px}.notice{background:#f7f3e8;border:1px solid #eee4c9;padding:7px 10px;border-radius:7px;margin-bottom:10px;color:#776c51;font-size:11px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:10px}.card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px;min-width:0}.metric-label{font-size:10px;color:var(--muted)}.metric-value{font-size:23px;font-weight:750;color:var(--navy);margin:2px 0}.metric-note{font-size:10px;color:var(--muted)}.section-title{font-size:13px;color:var(--navy);font-weight:750;margin:0 0 8px}.split{display:grid;grid-template-columns:1.2fr .8fr;gap:10px}.table-wrap{overflow:auto;max-height:calc(100vh - 230px)}table{border-collapse:separate;border-spacing:0;width:100%;font-size:11px}th{background:#edf2f7;color:#526b80;text-align:left;font-weight:700;position:sticky;top:0;z-index:1}th,td{padding:6px 7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{border-left:1px solid var(--line)}thead th{border-top:1px solid var(--line)}tbody tr:nth-child(even){background:#fafcfd}tbody tr:hover{background:#f1f7fa}td.empty{color:#8997a3;font-style:italic}.pill{display:inline-block;border-radius:14px;padding:2px 6px;font-size:10px;background:#eef2f5}.pill.pending{background:#fff0d7;color:#8b5a11}.pill.good{background:var(--green);color:#37632b}.progress{height:6px;background:#e8eef2;border-radius:9px;overflow:hidden;min-width:80px}.progress span{display:block;height:100%;background:#a8cbdc;width:0}.tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:48px 1fr 58px;gap:7px;align-items:center;font-size:11px}.tier-track{height:14px;border-radius:4px;background:#edf1f4;overflow:hidden}.tier-fill{height:100%;background:#b8d8e5;border-right:2px solid #7ba7bb}.muted{color:var(--muted)}.empty-state{padding:18px 12px;text-align:center;color:var(--muted);border:1px dashed #c8d6e0;border-radius:8px;background:#fbfdfe;font-size:11px}.footer-note{font-size:10px;color:var(--muted);margin-top:10px}
-    /* Compact engineering dashboard */
-    .content{padding:9px 12px}.page-head{margin-bottom:7px;gap:8px}.page-head h1{font-size:17px}.page-head p{font-size:10px}
-    .notice{padding:5px 8px;margin-bottom:7px;font-size:10px}.grid{gap:7px;margin-bottom:7px}.card{padding:8px;border-radius:7px}
-    .metric-value{font-size:20px;margin:1px 0}.section-title{margin-bottom:5px;font-size:12px}.actions{gap:4px}.btn{padding:4px 7px;font-size:10px}
-    .table-wrap{max-height:calc(100vh - 175px)}.footer-note{margin-top:6px}
-    @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}@media(max-width:650px){.sidebar{width:58px;flex-basis:58px}.sidebar .brand,.sidebar .pin,.sidebar .nav-label,.sidebar .nav-group-title{display:none}.content{padding:10px}.topbar{padding:0 10px}.top-title{font-size:14px}.status{display:none}.grid{gap:6px}.card{padding:9px}.metric-value{font-size:20px}}
-    @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}@media(max-width:650px){.sidebar{width:72px;flex-basis:72px}.sidebar .brand,.sidebar .pin,.sidebar .nav-label,.sidebar .nav-group-title{display:none}.content{padding:15px}.topbar{padding:0 15px}.top-title{font-size:16px}.status{display:none}.grid{gap:9px}.card{padding:12px}.metric-value{font-size:23px}}
+    /* Cable pages only. Shared styles are in app.css. */
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:11px}.page-head p{margin:0;color:var(--mute)}.page-head>div:first-child{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+    .notice{border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--mute);padding:7px 10px;margin-bottom:12px}.notice strong{color:var(--ink)}
+    .grid{margin-bottom:12px}.grid .card{margin:0}.metric-label,.metric-note,.footer-note{color:var(--mute)}.metric-value{font-size:21px;font-weight:650}.section-title{font-size:14px;font-weight:650;margin:0 0 8px}
+    .table-wrap{max-height:calc(100vh - 150px)}td{border-right:1px solid var(--line2)}td.empty{color:var(--mute)}td[contenteditable]{min-width:70px;height:30px}td[contenteditable]:hover{box-shadow:inset 0 0 0 1px var(--field)}td[contenteditable]:focus{outline:2px solid var(--acc);outline-offset:-2px;background:var(--card)}
+    .flagged-cell{background:var(--warnbg)!important}
+    .tier-list{display:grid;gap:5px}.tier{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center}.tier-track{height:14px;border-radius:4px;background:var(--head);overflow:hidden}.tier-fill{height:100%;background:var(--accline)}.tier span{white-space:nowrap}
+    .empty-state{padding:22px 12px;text-align:center;color:var(--mute);border:1px dashed var(--field);border-radius:8px}.footer-note{margin-top:10px}
   </style>
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar" id="sidebar">
-    <div class="side-head">
-      <button class="icon-btn" id="hamburger" aria-label="Toggle sidebar" title="Collapse/expand sidebar">☰</button>
-      <div class="brand">Cable Engineering</div>
-      <button class="icon-btn pin" id="pin" aria-label="Pin sidebar" title="Pin sidebar">📌</button>
-    </div>
-    <nav class="nav" aria-label="Main navigation">
-      <div class="nav-group-title">Workspace</div>
-      <a class="nav-item active" href="#dashboard" data-page="Dashboard"><span class="nav-icon">▦</span><span class="nav-label">Dashboard</span></a>
-      <a class="nav-item" href="#project" data-page="Project Setup"><span class="nav-icon">⚙</span><span class="nav-label">Project Setup</span></a>
-      <a class="nav-item" href="#layout" data-page="Substation Layout"><span class="nav-icon">⌗</span><span class="nav-label">Substation Layout</span></a>
-      <a class="nav-item" href="#electrical" data-page="Electrical Configuration"><span class="nav-icon">⚡</span><span class="nav-label">Electrical Configuration</span></a>
-      <a class="nav-item" href="#feeders" data-page="Feeder & Cable Generation"><span class="nav-icon">⇢</span><span class="nav-label">Feeder & Cable Generation</span></a>
-      <a class="nav-item" href="#drawing" data-page="Drawing & Layout Inputs"><span class="nav-icon">▧</span><span class="nav-label">Drawing & Layout Inputs</span></a>
-      <div class="nav-group-title">Engineering data</div>
-      <a class="nav-item" href="#equipment" data-page="Equipment Master"><span class="nav-icon">▤</span><span class="nav-label">Equipment Master</span></a>
-      <a class="nav-item" href="#cablespecs" data-page="Cable Specifications"><span class="nav-icon">◉</span><span class="nav-label">Cable Specifications</span></a>
-      <a class="nav-item" href="#schedule" data-page="Cable Schedule"><span class="nav-icon">☷</span><span class="nav-label">Cable Schedule</span></a>
-      <a class="nav-item" href="#routes" data-page="Route Definition"><span class="nav-icon">↗</span><span class="nav-label">Route Definition</span></a>
-      <a class="nav-item" href="#trays" data-page="Cable Tray Master"><span class="nav-icon">▱</span><span class="nav-label">Cable Tray Master</span></a>
-      <a class="nav-item" href="#allocation" data-page="Tray Allocation"><span class="nav-icon">⇄</span><span class="nav-label">Tray Allocation</span></a>
-      <a class="nav-item" href="#crosssections" data-page="Tray Cross Sections"><span class="nav-icon">▥</span><span class="nav-label">Tray Cross Sections</span></a>
-      <div class="nav-group-title">Reports & controls</div>
-      <a class="nav-item" href="#reports" data-page="Reports & Exports"><span class="nav-icon">▧</span><span class="nav-label">Reports & Exports</span></a>
-      <a class="nav-item" href="#rules" data-page="Engineering Rules"><span class="nav-icon">✓</span><span class="nav-label">Engineering Rules</span></a>
-      <a class="nav-item" href="#history" data-page="Change History"><span class="nav-icon">◷</span><span class="nav-label">Change History</span></a>
-    </nav>
-    <div class="side-foot">Prototype UI · Engineering checks not yet implemented</div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><div><div class="eyebrow">Steel plant · Substation engineering</div><div class="top-title" id="topTitle">Cable Scheduling & Tray Allocation</div></div><div class="status">● Prototype · Not for construction</div></header>
+<input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden><input id="drawingFile" type="file" accept=".dwg,.dxf,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.xlsx,.xls,.csv,.json" hidden>
     <section class="content" id="pageContent">
-      <div class="page-head"><div><h1>Engineering Dashboard</h1><p>Project overview, cable data readiness and tray allocation status.</p></div><div class="actions"><button class="btn" id="downloadSampleBtn">Download Sample Excel</button><button class="btn" id="loadSampleBtn">Load Sample Data</button><button class="btn" id="importExcelBtn">Import Excel</button><button class="btn" id="clearDataBtn">Clear Data</button><input id="excelFile" type="file" accept=".xlsx,.xls,.csv" hidden><input id="drawingFile" type="file" accept=".dwg,.dxf,.pdf,.png,.jpg,.jpeg,.tif,.tiff,.xlsx,.xls,.csv,.json" hidden><button class="btn primary" id="newProjectBtn">Project Setup</button></div></div>
-      <div class="notice"><strong>Sample data mode.</strong> Select “Load Sample Data” to explore illustrative cable and tray records, or download the sample Excel workbook. All sample values are for demonstration only and are not approved engineering data.</div>
+      <div class="page-head"><div><h1>Cable checks</h1><p>Cable data status and validation for this substation</p></div><div class="actions"><button class="btn" id="downloadSampleBtn">Download Excel</button><button class="btn" id="importExcelBtn">Import Excel</button><button class="btn" id="loadSampleBtn">Load sample data</button><button class="btn danger" id="clearDataBtn">Clear cable data</button></div></div>
+      <div class="notice">Loading cable data.</div>
       <div class="grid">
-        <div class="card"><div class="metric-label">Cable records</div><div class="metric-value" id="cableCount">0</div><div class="metric-note">Sample cable records</div></div>
-        <div class="card"><div class="metric-label">Equipment / panels</div><div class="metric-value" id="equipmentCount">0</div><div class="metric-note">Sample equipment records</div></div>
-        <div class="card"><div class="metric-label">Tray routes</div><div class="metric-value" id="routeCount">0</div><div class="metric-note">Sample route records</div></div>
+        <div class="card"><div class="metric-label">Cable records</div><div class="metric-value" id="cableCount">0</div><div class="metric-note">In the cable schedule</div></div>
+        <div class="card"><div class="metric-label">Equipment / panels</div><div class="metric-value" id="equipmentCount">0</div><div class="metric-note">Layout panels and other equipment</div></div>
+        <div class="card"><div class="metric-label">Tray routes</div><div class="metric-value" id="routeCount">0</div><div class="metric-note">In the route list</div></div>
         <div class="card"><div class="metric-label">Tray tiers</div><div class="metric-value">Up to 10</div><div class="metric-note">Configurable project limit</div></div>
       </div>
-      <div class="card" style="margin-bottom:18px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 class="section-title" style="margin:0">Engineering Data Validation</h2><button class="btn" id="downloadValidationReport">Download Validation Report (CSV)</button></div>
-        <p class="muted">Checks are recalculated when sample data is loaded, cleared, or imported. Missing inputs are marked Not Evaluated rather than treated as a pass.</p>
-        <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px">
+      <div class="card" >
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 class="section-title" style="margin:0">Validation</h2><button class="btn" id="downloadValidationReport">Download report (CSV)</button></div>
+        <p class="muted">Recalculated whenever the data change. Checks with missing inputs show as Not evaluated, never as a pass.</p>
+        <div class="grid" style="margin-top:12px">
           <div><div class="metric-label">Pass</div><div class="metric-value" id="validationPass">0</div></div>
           <div><div class="metric-label">Warnings</div><div class="metric-value" id="validationWarning">0</div></div>
           <div><div class="metric-label">Failures</div><div class="metric-value" id="validationFail">0</div></div>
@@ -78,49 +40,45 @@
         <div class="table-wrap"><table id="validationTable"><thead><tr><th>Check</th><th>Status</th><th>Finding / action</th></tr></thead><tbody><tr><td colspan="3" class="empty">Validation will run when data are loaded.</td></tr></tbody></table></div>
       </div>
       <div class="split">
-        <div class="card"><h2 class="section-title">Sample tray allocation preview</h2><div class="table-wrap"><table id="sampleTable"><thead><tr><th>Tray ID</th><th>Type</th><th>Width (mm)</th><th>Used (mm)</th><th>Occupancy</th><th>Cables</th></tr></thead><tbody><tr><td colspan="6" class="empty">Click “Load Sample Data”.</td></tr></tbody></table></div><h2 class="section-title" style="margin-top:18px">Data readiness</h2><div class="table-wrap"><table><thead><tr><th>Data group</th><th>Status</th><th>Next step</th></tr></thead><tbody>
-          <tr><td>Equipment & panel master</td><td><span class="pill pending">Awaiting input</span></td><td>Import / enter panels</td></tr>
-          <tr><td>Cable specifications</td><td><span class="pill pending">Awaiting input</span></td><td>Confirm approved sizes</td></tr>
-          <tr><td>Cable schedule</td><td><span class="pill pending">Awaiting input</span></td><td>Enter source and destination</td></tr>
-          <tr><td>Tray routes & segments</td><td><span class="pill pending">Awaiting input</span></td><td>Define physical routes</td></tr>
-          <tr><td>Engineering rules</td><td><span class="pill pending">To be configured</span></td><td>Review project-specific rules</td></tr>
-        </tbody></table></div></div>
-        <div class="card"><h2 class="section-title">Tier occupancy preview</h2><p class="muted">Illustrative display only. Widths and occupancy will be calculated from verified cable/tray data.</p><div class="tier-list" id="tiers"></div><div class="footer-note">Maximum 10 tiers. Missing diameter or loading data will be flagged as unevaluated—not assumed to pass.</div></div>
+        <div><div class="card"><h2 class="section-title">Tray use</h2><div class="table-wrap"><table id="sampleTable"><thead><tr><th>Tray ID</th><th>Type</th><th>Width (mm)</th><th>Used (mm)</th><th>Occupancy</th><th>Cables</th></tr></thead><tbody><tr><td colspan="6" class="empty">No trays yet.</td></tr></tbody></table></div></div><div class="card"><h2 class="section-title">Data readiness</h2><div class="table-wrap"><table><thead><tr><th>Data group</th><th>Status</th><th>Next step</th></tr></thead><tbody id="readiness">
+          </tbody></table></div></div></div>
+        <div class="card"><h2 class="section-title">Tier occupancy</h2><p class="muted">From the used width and tray width entered for each tray.</p><div class="tier-list" id="tiers"></div><div class="footer-note">Up to 10 tiers.</div></div>
       </div>
-      <div class="footer-note">Design principle: preserve approved allocations; show optimisation proposals separately. Original uploaded drawings will remain unchanged.</div>
     </section>
-  </main>
-</div>
 <script>
 const SUBSTATION_LAYOUT_JSON_URL='https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json';
 const SUBSTATION_LAYOUT_DXF_URL='https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf';
+let currentPage='Dashboard',showPage=()=>{},exportWorkbook=()=>{};
+const PAGE_NAMES={'Project Setup':'Cable project settings','Equipment Master':'Equipment','Drawing & Layout Inputs':'Drawing references','Electrical Configuration':'Electrical configuration','Feeder & Cable Generation':'Feeders','Cable Specifications':'Cable specifications','Cable Schedule':'Cable schedule','Route Definition':'Routes','Route Segments':'Route segments','Equipment Rows':'Equipment rows','Cable Tray Master':'Trays','Tray Allocation':'Tray allocation','Tray Cross Sections':'Cross sections','Engineering Rules':'Cable rules'};
 let latestSubstationLayout=null,latestSubstationLayoutStatus='Loading published sample layout…';
+let lastAvailability={at:0,html:''};
 async function refreshDrawingAvailability(){
   const box=document.getElementById('drawingAvailabilityStatus'); if(!box)return;
-  box.textContent='Checking published DXF and layout JSON…';
+  if(Date.now()-lastAvailability.at<60000){box.innerHTML=lastAvailability.html;return;}
+  box.textContent='Checking the published files';
   const checks=await Promise.all([
     fetch(SUBSTATION_LAYOUT_DXF_URL+'?check='+Date.now(),{method:'HEAD',cache:'no-store'}).then(r=>({ok:r.ok,status:r.status})).catch(()=>({ok:false,status:'network/CORS'})),
     fetch(SUBSTATION_LAYOUT_JSON_URL+'?check='+Date.now(),{cache:'no-store'}).then(async r=>({ok:r.ok,status:r.status,payload:r.ok?await r.json():null})).catch(()=>({ok:false,status:'network/CORS',payload:null}))
   ]);
   const dxf=checks[0],json=checks[1];
   if(!box.isConnected)return;
-  // Always show the embedded ACAD layout workspace. A missing/unpublished DXF
+  // Always show the embedded Puneet_CAD layout workspace. A missing/unpublished DXF
   // must not hide the drawing view when the JSON sidecar is available.
   if(json.ok && json.payload){
     const sample=!!json.payload.sample_data;
     renderPublishedLayoutPreview(json.payload);
-    box.innerHTML='<span class="pill '+(dxf.ok?'good':'pending')+'">'+(dxf.ok?'DXF file available':'DXF file not confirmed')+'</span> <span class="pill '+(sample?'pending':'good')+'">'+(sample?'Illustrative sample layout':'Published project layout')+'</span><br><span class="muted">Layout JSON loaded from generated/substation_layout.json. '+(dxf.ok?'Download the DXF for CAD review. ':'The embedded layout workspace is still shown below; use its preview/export controls while the DXF file is published or connectivity is restored. ')+(sample?'This is sample data, not an approved project drawing.':'Verify the layout before cable routing.')+'</span>';
+    box.innerHTML='<span class="pill '+(dxf.ok?'good':'pending')+'">'+(dxf.ok?'DXF file available':'DXF file not confirmed')+'</span> <span class="pill '+(sample?'pending':'good')+'">'+(sample?'Illustrative sample layout':'Published project layout')+'</span>';
   } else {
     renderPublishedLayoutPreview(latestSubstationLayout||{sample_data:true,updated_at:'Live JSON unavailable',settings:{},panels:[]});
-    box.innerHTML='<span class="pill pending">Live drawing files could not be confirmed</span><br><span class="muted">The embedded ACAD Substation workspace is shown below as a fallback. Refresh after publishing the layout JSON/DXF or check network access.</span>';
+    box.innerHTML='<span class="pill pending">Live drawing files could not be confirmed</span>';
   }
+  lastAvailability={at:Date.now(),html:box.innerHTML};
 }
 function renderPublishedLayoutPreview(payload){
   const host=document.getElementById('publishedLayoutPreview'); if(!host)return;
   const sample=!!payload?.sample_data;
   const updated=String(payload?.updated_at||'timestamp unavailable').replace(/[<>&"]/g,'');
-  host.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div><strong style="font-size:12px;color:var(--navy)">ACAD Substation drawing — source app view</strong><div class="muted" style="font-size:10px">Repository JSON updated: '+updated+' · '+(sample?'ILLUSTRATIVE SAMPLE':'PROJECT LAYOUT')+'</div></div><div class="actions"><button class="btn primary" id="refreshEmbeddedAcad">Refresh drawing</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf?download='+Date.now()+'" download="substation_layout.dxf" target="_blank" rel="noopener">Download DXF</a></div></div><div style="border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#f5f7f8"><iframe id="embeddedAcadStudio" title="ACAD Substation Layout Studio" src="https://acad-substation.vercel.app/?published=1&refresh='+Date.now()+'" loading="eager" style="display:block;width:100%;height:620px;border:0;background:#f5f7f8"></iframe></div><div class="muted" style="font-size:10px;margin-top:4px">Refresh reloads the latest published JSON into the embedded ACAD Studio. Use its Export A3 Landscape PDF control for the source drawing\'s colours and orientation.</div>';
-  const refresh=document.getElementById('refreshEmbeddedAcad');if(refresh)refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='Refreshing…';const status=document.getElementById('drawingAvailabilityStatus');try{await loadPublishedSubstationLayout(false);const frame=document.getElementById('embeddedAcadStudio');if(frame)frame.src='https://acad-substation.vercel.app/?published=1&refresh='+Date.now();if(status)status.innerHTML='<span class="pill good">Latest published layout refreshed</span> <span class="muted">'+new Date().toLocaleTimeString()+'</span>';}catch(e){if(status)status.textContent='Refresh failed: '+e.message;}finally{refresh.disabled=false;refresh.textContent='Refresh drawing';}});
+  host.innerHTML='<p class="muted" style="margin:0">'+(sample?'Published sample layout':'Project layout')+', updated '+updated+'. Open Plan or 3D view in the menu to see the drawing.</p>';
 }
 
 async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=null){
@@ -144,15 +102,15 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
     Depth_mm:p.Depth_mm??p.depth??'',
     Height_mm:p.Height_mm??p.height??'',
     Source_File:'generated/substation_layout.json',
-    Source_App:'ACAD Substation Layout Studio',
+    Source_App:'Puneet_CAD Substation Layout Studio',
     Drawing_URL:SUBSTATION_LAYOUT_DXF_URL,
     Layout_Updated_At:stamp,
     Processing_Status:'STRUCTURED LAYOUT LOADED — verify drawing before route use',
     Review_Status:'PENDING'
   }));
   sampleData.Panel_Layout=panelRows;
-  // ACAD Substation is the master source for layout-derived engineering data.
-  // Tray row count follows ACAD's cutoutCount exactly; no tray capacity is guessed.
+  // Puneet_CAD Substation is the master source for layout-derived engineering data.
+  // Tray row count follows Puneet_CAD's cutoutCount exactly; no tray capacity is guessed.
   const settings=payload.settings||{};
   const numOr=(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback;
   const substationCount=Math.max(1,numOr(settings.substationCount,1));
@@ -167,7 +125,7 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
       Cutout_Row:i+1,Cutout_Width_mm:numOr(settings.cutoutWidth,0),
       Room_Length_mm:numOr(settings.roomX,0),Room_Depth_mm:numOr(settings.roomY,0),
       Source_App:'acad_substation',Source_File:'generated/substation_layout.json',
-      Layout_Updated_At:stamp,Master_Data_Status:'Derived from ACAD Substation',
+      Layout_Updated_At:stamp,Master_Data_Status:'Derived from Puneet_CAD Substation',
       Review_Status:'PENDING — specify tray width, type, capacity and route'};
   });
   sampleData.Project_Settings=[
@@ -181,11 +139,11 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
     {Setting:'Room_Length_X_mm',Value:numOr(settings.roomX,0)},
     {Setting:'Room_Depth_Y_mm',Value:numOr(settings.roomY,0)},
     {Setting:'Building_Configuration',Value:settings.buildingConfig||''},
-    {Setting:'ACAD_Layout_Updated_At',Value:stamp},
-    {Setting:'Data_Status',Value:payload.sample_data?'ACAD master contains illustrative sample data — verify before engineering use':'Loaded from published ACAD master data — engineering review required'}
+    {Setting:'Puneet_CAD_Layout_Updated_At',Value:stamp},
+    {Setting:'Data_Status',Value:payload.sample_data?'Puneet_CAD master contains illustrative sample data — verify before engineering use':'Loaded from published Puneet_CAD master data — engineering review required'}
   ];
   const acadEquipment=panelRows.map(p=>({
-    Equipment_ID:p.Panel_ID,Engineering_Tag:p.Panel_Tag,Equipment_Type:p.Panel_Type||'Panel',
+    Equipment_ID:p.Panel_ID,Tag:p.Panel_Tag,Type:p.Panel_Type||'Panel',Engineering_Tag:p.Panel_Tag,Equipment_Type:p.Panel_Type||'Panel',
     Service:p.Service,Row:p.Row,Area:settings.projectName||settings.plantName||'',
     Source_App:'acad_substation',Source_File:'generated/substation_layout.json',
     Layout_Updated_At:stamp,Review_Status:'PENDING'
@@ -194,28 +152,10 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
   const otherEquipment=(Array.isArray(sampleData.Equipment_Master)?sampleData.Equipment_Master:[])
     .filter(e=>!String(e.Source_App||'').includes('acad_substation'));
   sampleData.Equipment_Master=[...otherEquipment,...acadEquipment];
-  if(['Drawing & Layout Inputs','Substation Layout'].includes(document.getElementById('topTitle')?.textContent))renderModule(document.getElementById('topTitle').textContent);
-  if(document.getElementById('topTitle')?.textContent==='Cable Tray Master')renderModule('Cable Tray Master');
-  if(showAlert)alert('Loaded '+panelRows.length+' panel records from the latest published layout JSON. Drawing link: '+SUBSTATION_LAYOUT_DXF_URL+'\nThese coordinates are reference data only until engineering review.');
+  if(showAlert)notify('Loaded '+panelRows.length+' panels from the published layout.');
   return payload;
 }
 (() => {
-  const sidebar = document.getElementById('sidebar');
-  const hamburger = document.getElementById('hamburger');
-  const pin = document.getElementById('pin');
-  let pinned = true;
-  hamburger.addEventListener('click', () => {
-    if (pinned) pinned = false;
-    sidebar.classList.toggle('collapsed');
-    pin.textContent = sidebar.classList.contains('collapsed') ? '📍' : '📌';
-  });
-  pin.addEventListener('click', () => {
-    pinned = !pinned;
-    pin.title = pinned ? 'Pinned open' : 'Unpinned';
-    pin.textContent = pinned ? '📌' : '📍';
-    if (pinned) sidebar.classList.remove('collapsed');
-  });
-  
 /* Dynamic recalculation and editable data-grid support. */
 let calculationRefreshTimer=null;
 function refreshCalculationsNow(){
@@ -262,22 +202,27 @@ function renderModule(page) {
     };
     const sheet = map[page];
     const rows = sampleData[sheet] || [];
-    const keys = rows.length ? Object.keys(rows[0]) : [];
-    const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>{const v=r[k];const blank=v===undefined||v===null||String(v).trim()==='';return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+(rows.indexOf(r))+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="Editable field — changes recalculate checks automatically'+(blank?'; missing input requires review':'')+'">'+(blank?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No sample records are available for this module yet. Import a workbook or load sample data.</div>';
+    const keys = [...new Set(rows.flatMap(r=>Object.keys(r)))];
+    const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k.replace(/_/g,' '))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+keys.map(k=>{const v=r[k];const empty=v===undefined||v===null||String(v).trim()==='',blank=empty&&k in r;return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+i+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="'+(blank?'Missing value. ':'')+'Click to edit">'+(empty?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No records yet. Import a workbook, or load sample data from Issues, Cables tab.</div>';
     const descriptions = {
-      'Substation Layout':'Loads the latest published panel layout from ACAD Substation Layout Studio, with stable links to the shared DXF drawing and JSON sidecar.',
-      'Tray Allocation':'Propose assignments only when cable outside diameter, route-to-tray candidates and usable tray capacity are supplied. Existing assignments are preserved; unresolved cables remain unevaluated.',
-      'Tray Cross Sections':'Tier and tray-width preview. Width utilisation figures are illustrative and not engineering-validated.',
-      'Reports & Exports':'Review sample cable records and download the sample workbook.',
-      'Engineering Rules':'Rules need project-specific engineering review before they can be treated as approved.',
-      'Change History':'Basic project settings are shown here; revision history will be implemented separately.',
-      'Electrical Configuration':'Configure the distribution topology. Missing inputs are highlighted light red.',
-      'Feeder & Cable Generation':'Generate provisional power-cable rows from the feeder register. All generated rows require review.',
-      'Drawing & Layout Inputs':'Automatically loads the latest published substation layout JSON and offers a stable link to the generated DXF drawing. Sample drawing is used whenever no newer file is published.'
+      'Project Setup':'Settings used by the cable checks. The layout values come from the layout pages',
+      'Equipment Master':'Panels come from the layout. Click a cell to edit it',
+      'Equipment Rows':'Rows of equipment, from an imported workbook',
+      'Electrical Configuration':'The distribution system. Missing values are highlighted',
+      'Drawing & Layout Inputs':'Panels of the layout and drawing files kept for reference',
+      'Feeder & Cable Generation':'Feeders, and draft cables made from them. Review every generated row',
+      'Cable Schedule':'Click a cell to edit it. Missing values are highlighted',
+      'Cable Specifications':'Sizes, diameters and weights used by the tray checks',
+      'Route Definition':'Click a cell to edit it. Missing values are highlighted',
+      'Route Segments':'The trays that each route uses, in order',
+      'Cable Tray Master':'One tray row for each cutout of the layout. Enter the width, type and tier',
+      'Tray Allocation':'Proposes a tray when the cable diameter, route and tray space are known. Existing trays are kept',
+      'Tray Cross Sections':'Tray widths and tiers',
+      'Engineering Rules':'Review these rules for your project before you rely on them'
     };
-    document.getElementById('topTitle').textContent=page;
-    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate Draft Cables</button><button class="btn" id="generateInstrumentCables">Generate PLC/RIO–JB & Instrument Cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose Tray Allocation</button><button class="btn" id="downloadAllocationReport">Download Allocation CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported Inputs</button><button class="btn primary" id="loadPublishedLayout">Refresh latest layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open latest DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open layout JSON</a><button class="btn" id="addDrawingReference">Add Drawing / Layout</button>' : '')+'<button class="btn" id="backDashboard">Dashboard</button></div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:10px;background:#f8fbfd"><div class="section-title">GitHub drawing availability</div><div id="drawingAvailabilityStatus" class="muted">Checking acad_substation repository…</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"><a class="btn primary" href="https://github.com/puneetnarayan/acad_substation/tree/main/generated" target="_blank" rel="noopener">View generated files</a><a class="btn" href="https://github.com/puneetnarayan/acad_substation/blob/main/generated/substation_layout.dxf" target="_blank" rel="noopener">DXF file on GitHub</a><a class="btn" href="https://github.com/puneetnarayan/acad_substation/blob/main/generated/substation_layout.json" target="_blank" rel="noopener">JSON sidecar</a></div></div>' : '')+'<div class="notice"><strong>Prototype data view.</strong> Sample data are illustrative. These tables are not yet a substitute for approved engineering calculations.</div><div class="card"><h2 class="section-title">'+escapeHtml(sheet || page)+' · '+rows.length+' records</h2>'+table+'</div>';
-    document.getElementById('backDashboard').addEventListener('click',()=>{location.hash='#dashboard';});
+    currentPage=page;
+    document.getElementById('pageContent').innerHTML='<div class="page-head"><div><h1>'+escapeHtml(PAGE_NAMES[page]||page)+'</h1><p>'+escapeHtml(descriptions[page] || 'Review and validate the records loaded into this workspace.')+'</p></div><div class="actions"><button class="btn" id="moduleDownload">Download Excel</button><button class="btn" id="moduleImport">Import Excel</button>'+(page==='Feeder & Cable Generation' ? '<button class="btn primary" id="generateDraftCables">Generate draft cables</button><button class="btn" id="generateInstrumentCables">Generate instrument cables</button>' : '')+(page==='Tray Allocation' ? '<button class="btn primary" id="runTrayAllocation">Propose trays</button><button class="btn" id="downloadAllocationReport">Download CSV</button>' : '')+(page==='Drawing & Layout Inputs' || page==='Substation Layout' ? '<button class="btn" id="layoutInputHelp">Supported files</button><button class="btn primary" id="loadPublishedLayout">Load published layout</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf" target="_blank" rel="noopener">Open DXF</a><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.json" target="_blank" rel="noopener">Open JSON</a><button class="btn" id="addDrawingReference">Add drawing file</button>' : '')+'</div></div>'+(page==='Drawing & Layout Inputs'||page==='Substation Layout' ? '<div class="card" id="drawingAvailabilityCard" style="margin-bottom:12px"><div class="section-title">Published drawing</div><div id="drawingAvailabilityStatus" class="muted">Checking the published files</div><div id="publishedLayoutPreview" style="margin-top:7px;min-height:28px"></div><div class="actions" style="margin-top:6px"></div></div>' : '')+'<div class="card"><h2 class="section-title">'+rows.length+' records</h2>'+table+'</div>';
+    document.getElementById('moduleImport').addEventListener('click',()=>document.getElementById('excelFile').click());
     document.getElementById('moduleDownload').addEventListener('click',downloadWorkbook);
     if(page==='Drawing & Layout Inputs'||page==='Substation Layout') refreshDrawingAvailability();
     const genBtn=document.getElementById('generateDraftCables');
@@ -314,7 +259,7 @@ function renderModule(page) {
       sampleData.Cable_Schedule=cables;
       loadSampleData();
       renderModule('Feeder & Cable Generation');
-      alert('Created '+created+' provisional draft cable record(s). Missing cable specs, route, tray and length fields are left blank and highlighted light red. Review every generated row; this is not an approved cable schedule.');
+      notify('Created '+created+' provisional draft cable record(s). Missing cable specs, route, tray and length fields are left blank and highlighted light red. Review every generated row; this is not an approved cable schedule.');
     });
     const instrumentBtn=document.getElementById('generateInstrumentCables');
     if(instrumentBtn) instrumentBtn.addEventListener('click',()=>{
@@ -371,33 +316,31 @@ function renderModule(page) {
       loadSampleData();
       renderModule('Cable Schedule');
       saveActiveEcrWorkspace();
-      alert('Generated '+createdTrunks+' provisional PLC/RIO-to-JB multicore cable(s) and '+createdDrops+' JB-to-instrument individual cable(s). '+(instruments.length?'':'No instrument register rows were found. Import an Instrument_Register sheet with instrument tag, JB tag and PLC/RIO tag fields. ')+'Cable sizes, route, tray and length remain blank for engineering review; no existing cable IDs were overwritten.');
+      notify('Generated '+createdTrunks+' provisional PLC/RIO-to-JB multicore cable(s) and '+createdDrops+' JB-to-instrument individual cable(s). '+(instruments.length?'':'No instrument register rows were found. Import an Instrument_Register sheet with instrument tag, JB tag and PLC/RIO tag fields. ')+'Cable sizes, route, tray and length remain blank for engineering review; no existing cable IDs were overwritten.');
     });
     const allocationBtn=document.getElementById('runTrayAllocation');
     if(allocationBtn) allocationBtn.addEventListener('click',()=>{const results=proposeTrayAllocations();renderAllocationResults(results);});
     const allocationReportBtn=document.getElementById('downloadAllocationReport');
     if(allocationReportBtn) allocationReportBtn.addEventListener('click',downloadAllocationReport);
     const helpBtn=document.getElementById('layoutInputHelp');
-    if(helpBtn)helpBtn.addEventListener('click',()=>alert('Drawing hand-off: upload the DWG/DXF produced by the layout app, plus any PDF/image reference or Excel coordinate list. This version stores file metadata as a reference only; geometry extraction and automatic cable routing from drawing geometry are not yet enabled. Original drawings are not modified.'));
+    if(helpBtn)helpBtn.addEventListener('click',()=>notify('You can add DWG, DXF, PDF, image, Excel, CSV and JSON files. Only the name and size are kept, except for JSON, where the panel list is read.'));
     const drawingBtn=document.getElementById('addDrawingReference');
     if(drawingBtn)drawingBtn.addEventListener('click',()=>document.getElementById('drawingFile').click());
     const refreshLayoutBtn=document.getElementById('loadPublishedLayout');
-    if(refreshLayoutBtn)refreshLayoutBtn.addEventListener('click',()=>loadPublishedSubstationLayout(true).then(()=>renderModule(document.getElementById('topTitle').textContent==='Substation Layout'?'Substation Layout':'Drawing & Layout Inputs')).catch(err=>alert('Could not load the published layout: '+err.message)));
+    if(refreshLayoutBtn)refreshLayoutBtn.addEventListener('click',()=>loadPublishedSubstationLayout(true).then(()=>renderModule('Drawing & Layout Inputs')).catch(err=>notify('Could not load the published layout: '+err.message)));
   }
   function escapeHtml(value) { return String(value).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
-  document.querySelectorAll('.nav-item').forEach(item => item.addEventListener('click', event => {
-    event.preventDefault();
-    document.querySelectorAll('.nav-item').forEach(link => link.classList.remove('active'));
-    item.classList.add('active');
-    const page = item.dataset.page;
-    if(page==='Dashboard'){ location.hash='#dashboard'; location.reload(); return; }
-    renderModule(page);
-  }));
-  document.getElementById('newProjectBtn').addEventListener('click', () => { location.hash = '#project'; renderModule('Project Setup'); });
+  // The layout app asks for a page. The checks page is kept aside while another page is shown.
+  const checksPage=[...document.getElementById('pageContent').children];
+  showPage=page=>{
+    currentPage=page;if(page!=='Dashboard'){renderModule(page);return;}
+    document.getElementById('pageContent').replaceChildren(...checksPage);loadSampleData();
+  };
   document.getElementById('downloadSampleBtn').addEventListener('click', downloadWorkbook);
+  exportWorkbook=downloadWorkbook;
   function downloadWorkbook() {
-    if(!window.XLSX){alert('Excel workbook library did not load. Check your internet connection and reload.');return;}
-    // The ACAD parent deliberately clears an unsaved ECR workspace on first sync.
+    if(!window.XLSX){notify('Excel workbook library did not load. Check your internet connection and reload.');return;}
+    // The Puneet_CAD parent deliberately clears an unsaved ECR workspace on first sync.
     // Build a temporary complete sample for this download, without altering that ECR workspace.
     const workspaceSnapshot=JSON.parse(JSON.stringify(sampleData));
     const rebuildSampleForDownload=!(sampleData.JB_Register||[]).length || !(sampleData.Instrument_Register||[]).length ||
@@ -460,7 +403,7 @@ function renderModule(page) {
     const summaryRows=[
       ['Cable Scheduling Sample Workbook','Value'],
       ['Workbook Status','ILLUSTRATIVE SAMPLE — NOT FOR CONSTRUCTION'],
-      ['Master Layout Source','ACAD Substation Layout Studio; generated/substation_layout.json when published'],
+      ['Master Layout Source','Puneet_CAD Substation Layout Studio; generated/substation_layout.json when published'],
       ['Drawing Source','generated/substation_layout.dxf when published; uploaded DWG/DXF files are reference-only until geometry extraction is implemented'],
       ['Cable Schedule Records',cables.length],
       ['Generated Sample Trunk Cables (PLC/RIO to JB)',trunk],
@@ -475,7 +418,7 @@ function renderModule(page) {
       ['Network Racks',(sampleData.Equipment_Master||[]).filter(x=>String(x.Type||'').toLowerCase().includes('network rack')).length],
       ['ECR Rule','Keep each ECR separate; an ECR with no layout inputs must remain blank for ECR-specific layout data'],
       ['Engineering Caveat','Cable lengths are illustrative. Route IDs, tray IDs, cable size/specification and measured lengths require confirmation.'],
-      ['Next Step','Publish the approved ACAD layout, refresh Cable Scheduling, then validate endpoints, cable specifications, routes and tray allocations.']
+      ['Next Step','Publish the approved Puneet_CAD layout, refresh Cable Scheduling, then validate endpoints, cable specifications, routes and tray allocations.']
     ];
     const summary=XLSX.utils.aoa_to_sheet(summaryRows);
     summary['!cols']=[{wch:48},{wch:105}];
@@ -486,8 +429,8 @@ function renderModule(page) {
     const readme=XLSX.utils.aoa_to_sheet([
       ['ReadMe','Instructions'],
       ['Purpose','Illustrates the Cable Scheduling app data structure and provisional cable generation.'],
-      ['Source of truth','ACAD Substation is the master for ECR layout data.'],
-      ['Drawing visibility','The embedded ACAD workspace can display the layout; downloading/viewing a DWG/DXF requires the generated file to be published.'],
+      ['Source of truth','Puneet_CAD Substation is the master for ECR layout data.'],
+      ['Drawing visibility','The embedded Puneet_CAD workspace can display the layout; downloading/viewing a DWG/DXF requires the generated file to be published.'],
       ['Sample registers','Includes 75 junction boxes, 150 instruments, PLC/RIO panels, battery charger, UPS units and network racks in Equipment_Master and Panel_Layout.'],
       ['Sample records','Rows marked ILLUSTRATIVE SAMPLE or PROVISIONAL SAMPLE are not approved engineering data.'],
       ['Equipment layout','Equipment dimensions are illustrative; X/Y positions remain blank until approved layout inputs are provided.'],
@@ -522,20 +465,20 @@ function renderModule(page) {
         });
         sampleData.Panel_Layout=rows;
         renderModule('Drawing & Layout Inputs');
-        alert('Imported '+items.length+' structured layout item(s) from '+file.name+'. Review panel IDs, X/Y coordinates, dimensions, doors, windows, cut-outs and busduct entries. Original DWG is untouched; imported geometry is not yet used to calculate routes.');
-      }catch(err){alert('JSON layout import failed: '+err.message); }
+        notify('Imported '+items.length+' structured layout item(s) from '+file.name+'. Review panel IDs, X/Y coordinates, dimensions, doors, windows, cut-outs and busduct entries. Original DWG is untouched; imported geometry is not yet used to calculate routes.');
+      }catch(err){notify('JSON layout import failed: '+err.message); }
       event.target.value='';return;
     }
     const id='LAYOUT-REF-'+Date.now();
     rows.push({Layout_Reference_ID:id,File_Name:file.name,File_Format:formats[ext]||ext.toUpperCase(),File_Size_Bytes:file.size,Imported_At:new Date().toISOString(),Processing_Status:'REFERENCE ONLY — geometry not parsed',Source_App:'External Substation Layout App',Review_Status:'PENDING'});
     sampleData.Panel_Layout=rows;
     renderModule('Drawing & Layout Inputs');
-    alert('Drawing reference added: '+file.name+'\\nMetadata is recorded for this browser session only. DWG/DXF geometry is not parsed. For geometry hand-off, the layout app can export a JSON sidecar containing panel IDs, X/Y coordinates, dimensions and openings; import that JSON here.');
+    notify('Added '+file.name+' to the list as a reference. Its geometry is not read.');
     event.target.value='';
   });
   document.getElementById('excelFile').addEventListener('change',async event=>{
     const file=event.target.files[0]; if(!file)return;
-    if(!window.XLSX){alert('Excel reader did not load. Check your internet connection.');return;}
+    if(!window.XLSX){notify('Excel reader did not load. Check your internet connection.');return;}
     try {
       const buffer=await file.arrayBuffer(); const workbook=XLSX.read(buffer,{type:'array'});
       const canonicalSheetName = name => {
@@ -573,8 +516,8 @@ function renderModule(page) {
       Object.entries(imported).forEach(([name,rows])=>{sampleData[name]=rows;});
       loadSampleData();
       const total=Object.values(imported).reduce((n,rows)=>n+rows.length,0);
-      alert('Imported '+total+' rows across '+Object.keys(imported).length+' worksheet(s). Recognised template sheets are retained, including Equipment_Rows and Route_Segments. Fields are preserved; common template IDs are mapped for validation. Data remain in this browser session only and are not saved to a server or database.');
-    } catch(err) { alert('Could not import workbook: '+err.message); }
+      notify('Imported '+total+' rows across '+Object.keys(imported).length+' worksheet(s). Recognised template sheets are retained, including Equipment_Rows and Route_Segments. Fields are preserved; common template IDs are mapped for validation. The data are saved in this browser.');
+    } catch(err) { notify('Could not import workbook: '+err.message); }
     event.target.value='';
   });
   const tiers = document.getElementById('tiers');
@@ -750,7 +693,7 @@ function runValidation(){
  results.sort((a,b)=>order[a.status]-order[b.status]);
  const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0};results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
  const body=document.getElementById('validationTable')?.querySelector('tbody');
- if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+ if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
  [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
  latestValidationResults=results;
  return results;
@@ -853,7 +796,7 @@ runValidation = function(){
   results.sort((a,b)=>(order[a.status]??4)-(order[b.status]??4));
   const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0}; results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
   const body=document.getElementById('validationTable')?.querySelector('tbody');
-  if(body) body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+  if(body) body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
   [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
   latestValidationResults=results;
   return results;
@@ -916,7 +859,7 @@ runValidation = function(){
  add('Segregation rules',!rules.length?'NOT EVALUATED':!segregationEval?'NOT EVALUATED':segregationFindings.length?'FAIL':'PASS',!rules.length?'No Segregation_Rules records loaded.':!segregationEval?'No assigned tray contains multiple categorized cables to compare.':segregationFindings.length?segregationFindings.slice(0,6).join('; '):'No same-tray category conflict was found against explicit segregation rules.');
  const order={'FAIL':0,'WARNING':1,'NOT EVALUATED':2,'PASS':3};results.sort((a,b)=>(order[a.status]??4)-(order[b.status]??4));
  const counts={PASS:0,WARNING:0,FAIL:0,'NOT EVALUATED':0};results.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
- const body=document.getElementById('validationTable')?.querySelector('tbody');if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
+ const body=document.getElementById('validationTable')?.querySelector('tbody');if(body)body.innerHTML=results.map(r=>'<tr><td>'+escapeHtml(r.name)+'</td><td><span class="pill '+(r.status==='PASS'?'good':r.status==='FAIL'?'bad':r.status==='WARNING'?'pending':'')+'">'+escapeHtml(r.status)+'</span></td><td>'+escapeHtml(r.detail)+'</td></tr>').join('');
  [['validationPass','PASS'],['validationWarning','WARNING'],['validationFail','FAIL'],['validationNE','NOT EVALUATED']].forEach(([id,k])=>{const el=document.getElementById(id);if(el)el.textContent=counts[k]||0;});
  latestValidationResults=results;return results;
 };
@@ -948,16 +891,19 @@ function proposeTrayAllocations(){
  latestTrayAllocationResults=out;return out;
 }
 function renderAllocationResults(rows){
- const host=document.getElementById('pageContent');if(!host)return;let p=document.getElementById('allocationProposalPanel');if(!p){p=document.createElement('div');p.id='allocationProposalPanel';p.className='card';p.style.marginTop='10px';host.appendChild(p);}
+ const host=document.getElementById('pageContent');if(!host)return;let p=document.getElementById('allocationProposalPanel');if(!p){p=document.createElement('div');p.id='allocationProposalPanel';p.className='card';host.appendChild(p);}
  const n=rows.filter(r=>r.Status==='PROPOSAL — REVIEW').length,ne=rows.filter(r=>r.Status==='NOT EVALUATED').length;
  p.innerHTML='<h2 class="section-title">Tray allocation proposals</h2><p class="muted">'+n+' proposal(s); '+ne+' not evaluated. Proposal mode does not alter existing Cable_Schedule assignments.</p><div class="table-wrap"><table><thead><tr><th>Cable ID</th><th>Status</th><th>Proposed tray</th><th>OD (mm)</th><th>Width allowance (mm)</th><th>Reason</th></tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.Cable_ID)+'</td><td>'+escapeHtml(r.Status)+'</td><td>'+escapeHtml(r.Proposed_Tray_ID||'')+'</td><td>'+escapeHtml(r.Cable_OD_mm??'')+'</td><td>'+escapeHtml(r.Width_Allowance_mm??'')+'</td><td>'+escapeHtml(r.Reason)+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">No cable records loaded.</td></tr>')+'</tbody></table></div>';
 }
 function downloadAllocationReport(){const rows=latestTrayAllocationResults.length?latestTrayAllocationResults:proposeTrayAllocations(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',csv=[['Cable_ID','Status','Proposed_Tray_ID','Cable_OD_mm','Width_Allowance_mm','Reason'],...rows.map(r=>[r.Cable_ID,r.Status,r.Proposed_Tray_ID,r.Cable_OD_mm,r.Width_Allowance_mm,r.Reason])].map(r=>r.map(q).join(',')).join('\r\n'),blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Tray_Allocation_Proposal.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
 
+let activeEcrName='';
+const setText=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+// Shows the current data: on the checks page, or in the table that is open.
 function loadSampleData(){
- document.getElementById('cableCount').textContent=(sampleData.Cable_Schedule||[]).length;
- document.getElementById('equipmentCount').textContent=(sampleData.Equipment_Master||[]).length;
- document.getElementById('routeCount').textContent=(sampleData.Route_Master||[]).length;
+ if(currentPage!=='Dashboard'){runValidation();showPage(currentPage);return;}
+ setText('cableCount',(sampleData.Cable_Schedule||[]).length);setText('equipmentCount',(sampleData.Equipment_Master||[]).length);setText('routeCount',(sampleData.Route_Master||[]).length);
+ document.getElementById('readiness').innerHTML=[['Equipment and panels','Equipment_Master','Add panels on the Panels page, or import equipment'],['Cable specifications','Cable_Spec_Master','Import approved sizes'],['Cable schedule','Cable_Schedule','Import cables, or generate drafts on the Feeders page'],['Routes','Route_Master','Import the routes'],['Trays','Tray_Master','Set the cutouts on the Room & building page'],['Segregation rules','Segregation_Rules','Import the project rules']].map(([name,sheet,next])=>{const n=(sampleData[sheet]||[]).length;return '<tr><td>'+name+'</td><td><span class="pill '+(n?'good':'pending')+'">'+(n?n+' records':'No records')+'</span></td><td>'+(n?'Review the records':next)+'</td></tr>';}).join('');
  const trays=sampleData.Tray_Master||[];
  document.querySelector('#sampleTable tbody').innerHTML=trays.length?trays.map(t=>{
    const width=Number(t.Width_mm)||0, hasUsed=t.Used_Width_mm!==undefined&&t.Used_Width_mm!==null&&String(t.Used_Width_mm).trim()!=='', used=hasUsed?Number(t.Used_Width_mm):null;
@@ -966,24 +912,13 @@ function loadSampleData(){
  }).join(''):'<tr><td colspan="6" class="empty">No data loaded. Import a workbook or load sample data.</td></tr>';
  document.querySelectorAll('#tiers .tier').forEach((row,i)=>{const t=trays[i];const width=t?Number(t.Width_mm):0,hasUsed=!!t&&t.Used_Width_mm!==undefined&&t.Used_Width_mm!==null&&String(t.Used_Width_mm).trim()!=='';const used=hasUsed?Number(t.Used_Width_mm):null;const occupancy=width>0&&hasUsed&&Number.isFinite(used)?Math.round(used/width*100):null;row.querySelector('.tier-fill').style.width=(occupancy===null?0:Math.min(100,occupancy))+'%';row.querySelector('span').textContent=occupancy===null?'Not Evaluated':occupancy+'%';});
  const notice=document.querySelector('#pageContent .notice');
-  const cables=Array.isArray(sampleData.Cable_Schedule)?sampleData.Cable_Schedule:[];
-  const generated=cables.filter(x=>String(x.Cable_ID||'').startsWith('SAMP-'));
-  const trunk=generated.filter(x=>String(x.Cable_ID).startsWith('SAMP-JB-')).length;
-  const drops=generated.filter(x=>String(x.Cable_ID).startsWith('SAMP-INS-')).length;
-  if(notice) notice.innerHTML='<strong>Sample data loaded.</strong> '+cables.length+' total cable rows; '+trunk+' provisional PLC/RIO-to-JB trunks and '+drops+' provisional JB-to-instrument drops. '+(trays.length?'Tray occupancy is calculated only where used width and tray width are entered. ':'')+'Sample cable lengths are illustrative; routes, tray assignments and specifications still require confirmation.';
+  const sample=(sampleData.Cable_Schedule||[]).filter(x=>/^SAMP-/.test(String(x.Cable_ID||''))).length;
+  if(notice)notice.innerHTML='<strong>'+escapeHtml(activeEcrName||'This substation')+'.</strong> Panels come from the layout. Cable data are saved in this browser, separately for each substation.'+(sample?' '+sample+' sample cables are loaded; their values are illustrative.':'');
  runValidation();
 }
 function clearAllData(){
  Object.keys(sampleData).forEach(key=>sampleData[key]=[]);
- document.getElementById('cableCount').textContent='0';
- document.getElementById('equipmentCount').textContent='0';
- document.getElementById('routeCount').textContent='0';
- document.querySelector('#sampleTable tbody').innerHTML='<tr><td colspan="6" class="empty">Data cleared. Import a workbook or load sample data.</td></tr>';
- document.querySelectorAll('#tiers .tier').forEach(row=>{row.querySelector('.tier-fill').style.width='0%';row.querySelector('span').textContent='Not Evaluated';});
- const notice=document.querySelector('#pageContent .notice');
- if(notice) notice.innerHTML='<strong>Data cleared.</strong> Import a new Excel workbook or reload the illustrative sample data.';
- document.getElementById('topTitle').textContent='Cable Scheduling & Tray Allocation';
- runValidation();
+ loadSampleData();
 }
 document.getElementById('downloadValidationReport')?.addEventListener('click',()=>{
  const rows=latestValidationResults.length?latestValidationResults:runValidation();
@@ -992,13 +927,17 @@ document.getElementById('downloadValidationReport')?.addEventListener('click',()
  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Cable_Scheduling_Validation_Report.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 });
-document.getElementById('loadSampleBtn').addEventListener('click',loadSampleData);
-document.getElementById('clearDataBtn').addEventListener('click',()=>{
- if(confirm('Clear all current browser-session data? This cannot be undone. Download a copy first if needed.')) clearAllData();
+document.getElementById('loadSampleBtn').addEventListener('click',async()=>{
+ if((sampleData.Cable_Schedule||[]).length&&!await ask('Replace the cable data of this substation with sample data?',{ok:'Load sample'}))return;
+ buildExpandedSampleData();if(latestSubstationLayout)await loadPublishedSubstationLayout(false,latestSubstationLayout);loadSampleData();saveActiveEcrWorkspace();notify('Loaded sample cable data. The values are illustrative.');
+});
+document.getElementById('clearDataBtn').addEventListener('click',async()=>{
+ if(!await ask('Clear all cable data of this substation? This cannot be undone. Download the Excel workbook first if you need a copy.',{ok:'Clear',danger:true}))return;
+ clearAllData();if(latestSubstationLayout)await loadPublishedSubstationLayout(false,latestSubstationLayout);loadSampleData();saveActiveEcrWorkspace();
 });
 // Populate sample data automatically whenever the app is opened.
 loadSampleData();
-// Receive live active-ECR data from the ACAD Substation master.
+// Receive live active-ECR data from the Puneet_CAD Substation master.
 // Each ECR has an independent browser-local cable engineering workspace.
 const ECR_WORKSPACE_STORAGE_PREFIX='acadCableWorkspace:v1:';
 let activeEcrStorageKey=null;
@@ -1024,9 +963,10 @@ function restoreEcrWorkspace(payload){
 }
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin)return;
- if(event.data?.type==='ACAD_DOWNLOAD_CABLE_EXCEL'){downloadWorkbook();return}
+ if(event.data?.type==='ACAD_DOWNLOAD_CABLE_EXCEL'){exportWorkbook();return}
+ if(event.data?.type==='PUNEET_CAD_PAGE'){if(event.data.page!==currentPage)showPage(event.data.page);return}
  if(event.data?.type!=='ACAD_SUBSTATION_ECR_SYNC'||!event.data.payload)return;
- const payload=event.data.payload;
+ const payload=event.data.payload;activeEcrName=payload.ecr?.name||'';
  // Commit the outgoing ECR before switching, then load only the destination ECR's saved data.
  saveActiveEcrWorkspace();
  const hasSavedWorkspace=restoreEcrWorkspace(payload);
@@ -1036,10 +976,6 @@ window.addEventListener('message',event=>{
   latestSubstationLayout=payload;
   latestSubstationLayoutStatus=hasSavedWorkspace?'Saved blank-ECR workspace restored':'Blank ECR · waiting for engineering inputs';
   renderPublishedLayoutPreview(payload);
-  const ecr=payload.ecr||{},title=document.getElementById('topTitle');
-  if(title)title.textContent='Cable Scheduling & Tray Allocation · '+(ecr.name||'Active ECR');
-  const notice=document.querySelector('#pageContent .notice');
-  if(notice)notice.innerHTML='<strong>'+(hasSavedWorkspace?'Saved ECR workspace restored.':'Blank ECR workspace.')+'</strong> '+escapeHtml(ecr.name||'Secondary ECR')+'. '+(hasSavedWorkspace?'This ECR’s locally saved cable, route and tray data have been restored; its ACAD layout remains blank until inputs are provided.':'No sample cable schedule, routes, trays or equipment data are carried over from ECR1. Add/import approved engineering inputs for this ECR.')+' Workspace data are saved in this browser only.';
   loadSampleData();
   return;
  }
@@ -1048,19 +984,12 @@ window.addEventListener('message',event=>{
  loadPublishedSubstationLayout(false,payload).then(()=>{
   loadSampleData();
   saveActiveEcrWorkspace();
-  const ecr=payload.ecr||{},title=document.getElementById('topTitle');
-  latestSubstationLayoutStatus='Live ACAD layout synced · '+(ecr.name||'active ECR');
-  if(title)title.textContent='Cable Scheduling & Tray Allocation · '+(ecr.name||'Active ECR');
-  const notice=document.querySelector('#pageContent .notice');
-  if(notice)notice.innerHTML='<strong>Live ACAD master data.</strong> '+escapeHtml(ecr.name||'Active ECR')+' · '+(payload.panels||[]).length+' panel(s) · room '+escapeHtml(payload.settings?.roomX??'')+' × '+escapeHtml(payload.settings?.roomY??'')+' mm. Switch ECR in ACAD Substation to refresh. Cable routes, cable sizes and tray capacities remain separate engineering inputs and are not inferred.';
- }).catch(err=>console.warn('Could not apply live ACAD ECR data',err));
+ }).catch(err=>console.warn('Could not apply live Puneet_CAD ECR data',err));
 });
 // Persist edits in the active ECR workspace as the user works.
 document.addEventListener('change',()=>saveActiveEcrWorkspace());
 document.addEventListener('input',()=>{if(activeEcrStorageKey){clearTimeout(window.__ecrWorkspaceSaveTimer);window.__ecrWorkspaceSaveTimer=setTimeout(saveActiveEcrWorkspace,500);}});
 window.addEventListener('beforeunload',saveActiveEcrWorkspace);
 if(window.parent!==window)window.parent.postMessage({type:'ACAD_CABLE_SYNC_REQUEST'},location.origin);
-// Fallback for standalone use; the parent sends the selected ECR after iframe load.
-loadPublishedSubstationLayout(false).catch(err=>{latestSubstationLayoutStatus='Published layout unavailable; waiting for live ACAD master data';console.warn(err);});
 </script></body>
 </html>
