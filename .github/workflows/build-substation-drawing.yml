@@ -5,6 +5,8 @@ on:
     paths:
       - "input/substation_layout.json"
       - "scripts/generate-layout.mjs"
+      - "panel-colors.js"
+      - "layout-rules.js"
       - ".github/workflows/build-substation-drawing.yml"
   workflow_dispatch:
 permissions:
