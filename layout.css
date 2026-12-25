@@ -53,3 +53,7 @@ th[aria-sort]{cursor:pointer}th[aria-sort]:hover{color:var(--acc)}th[aria-sort=a
 .dbkpi>div>span{display:block}.meter{height:7px;border-radius:4px;background:var(--line2);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;border-radius:4px;background:var(--acc)}.meter .warn{background:#c98500}.meter .bad{background:#c0392b}#dbBody .card>h2{padding:11px 13px 0}#dbBody td .btn{min-height:22px;padding:0 7px}
 #colorTable input[type=color]{height:22px}#colorFind{border:1px solid var(--field);background:var(--card);border-radius:5px;padding:3px 7px;min-height:30px}#dbBody .card>h2{margin-bottom:9px}
 .dbnote{border:0;background:none;padding:2px 6px;border-radius:5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dbnote:hover{background:var(--hover)}.dbnote.good{color:var(--good)}.dbnote.bad{color:var(--bad);font-weight:600}@media(max-width:900px){.dbnote:not(.bad){display:none}}
+
+/* Projects */
+.project{margin-bottom:12px}.project.now{border-color:var(--acc)}.projhead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;padding:9px 13px}.projhead h2{margin:0;padding:0}.projhead .hint,.project td .hint{margin:0}.projhead .sp{flex:1}.project td .btn{min-height:22px;padding:0 7px}.project tr.sel td.num{background:var(--actbg);font-weight:600}.project td.calc{white-space:nowrap}
+.project .heads:first-child th{top:0}
