@@ -29,6 +29,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - `shell.js` holds the menu, the page list, the dashboard, the exports list, and undo with the change history. To add a page, add one entry to `MENU`.
 - `ui.js` holds light and dark mode and the in-app messages and questions (`notify`, `ask`).
 - `tables.js` holds search, filters, bulk edit and keyboard movement in the layout tables, and the links from an issue to its field. A new check calls `say(message, where)` in `updateStats`, so that it gets a link.
+- `sheet.js` makes the layout tables work like a spreadsheet: keyboard, copy and paste with Excel, fill, the line for a new row, quick entry and "Add several". Its changes follow the same rules as typing in one field. List every new layout table in `SHEETS` (sheet.js) and `TABLES` (tables.js), so that all tables work the same way.
 - `cable-scheduling.html` holds the cable pages. The app shows it in a frame and tells it which page to open. Opening it directly leads to the app.
 - Undo and the change history cover the layout of all substations, up to 60 steps, until the app is closed or reloaded. They do not cover cable data.
 
