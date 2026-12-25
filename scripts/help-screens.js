@@ -77,7 +77,6 @@ const SHOTS={
  csv:menu("export","#exportCsv"),
  json:menu("import","#uploadProjectJson"),
  "exports-page":page("exportsPage","#exportsPage .split"),
- plants:async t=>{await t.tab("project");await t.p.evaluate(()=>document.querySelector("#cloudConnect").closest("details").open=true);await t.mark("#cloudSave","#cloudLoad","#cloudConnect")},
  publish:menu("export","#publishGitHub"),
  "cable-equipment":cable("equipment",0,".side-btn.active"),
  "cable-feeders":cable("feeders",0,"#cableSchedulingFrame"),
