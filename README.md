@@ -23,6 +23,10 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - **Export A3 Landscape PDF** downloads a vector PDF directly; it does not require a print dialog. The page uses A3 landscape dimensions (420 × 297 mm) and includes the room plan, panel labels, dimensions, AHU reservation, openings, bus ducts and a compact panel schedule.
 - The preview and PDF use the current layout model and refresh when layout inputs change. The PDF is vector-based (not a screenshot), so its linework stays sharp when magnified. It remains a review output, not a substitute for checking the generated DXF/DWG in AutoCAD.
 
+## In-app help
+- The **Help** tab lists every feature by category. Clicking one shows its steps and a sample screen.
+- When a feature is added or changed, update its entry in `help.js` and its steps in `scripts/help-screens.js`, then run `node scripts/help-screens.js` (Playwright with Chromium) to retake the screens in `help/`. Give one or more ids to retake only those. The script stops if an entry has no steps.
+
 ## 3D view, colours and height checks
 - The **3D view** tab shows the active ECR from the same data as the plan: Floor 1, Floor 3 or the whole building.
 - Navigation follows online maps: drag to move, scroll to zoom at the cursor, right-drag or Ctrl + drag to rotate and tilt. On touch, one finger moves and two fingers zoom and rotate.
