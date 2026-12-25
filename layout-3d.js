@@ -97,9 +97,11 @@
    let lift=0;runs.forEach((r,i)=>{const q=runs[i-1];lift=q&&q.r===r.r&&q.f===r.f&&Math.abs((r.x0+r.x1)-(q.x0+q.x1))/2<L*.12?lift+1.3:0;label(r.t+(r.n>1?" × "+r.n:""),(r.x0+r.x1)/2,r.y,r.z+.5+lift)});
    if(show.bus&&base===1)buses.forEach(b=>{const q=busBox(b),h=m(q.z1-q.z0);if(h<=0||!q.w||!q.d)return;const c=cube(m(q.x),m(q.y),m(q.z0),m(q.w),m(q.d),h,mat("#5b4632"));c.userData.edit=["bus",b.id];pick.push(c);if(bad.has(b.id))badEdge.push(...boxEdges(m(q.x),m(q.y),m(q.w),m(q.d),m(q.z0),m(q.z1)));label(b.id||"Bus duct",m(b.x),m(b.y),m(q.z1)+.8,"#5b4632")});
    shown.forEach(f=>{const id=["tx",f.id],x=m(f.x),y=m(f.y),w=m(f.pw),d=m(f.pd),h=m(f.h),red=bad.has(f.id);if(!w||!d||!h)return;
-    cube(x-.4,y-.4,ground-.12,w+.8,d+.8,.12,mat("#b4babf"));
+    const K=f.cell,kx=m(K.x),ky=m(K.y),kw=m(K.w),kd=m(K.d),kh=m(K.h);cube(Math.min(x,kx)-.1,Math.min(y,ky)-.1,ground-.12,Math.max(w,kw)+.2,Math.max(d,kd)+.2,.12,mat("#b4babf"));
     const put=(...a)=>{const c=cube(...a);c.userData.edit=id;pick.push(c);return c};
     put(x,y,ground,w,d,h,mat("#6f8f7a"));f.box={x,y,w,d,z0:ground,z1:ground+h};
+    // The cell: see-through walls, open at the top.
+    if(kw&&kd&&kh){const wm=mat("#c9d3cc",.22),t=.1;[[kx,ky,kw,t],[kx,ky+kd-t,kw,t],[kx,ky,t,kd],[kx+kw-t,ky,t,kd]].forEach(q=>cube(q[0],q[1],ground,q[2],q[3],kh,wm));(red?badEdge:trim).push(...boxEdges(kx,ky,kw,kd,ground,ground+kh));f.cellBox={x:kx,y:ky,w:kw,d:kd,z0:ground,z1:ground+kh}}
     (red?badEdge:trim).push(...boxEdges(x,y,w,d,ground,ground+h));
     label(f.id+(f.raw.rating?" · "+f.raw.rating:""),x+w/2,y+d/2,ground+h+.5,"#3d5a47");
     if(!f.duct||!show.all&&f.floor!==base)return;
@@ -149,6 +151,7 @@
     tag("tw"+f.id,(wx?"W ":"D ")+n(f.pw),b.x+b.w/2,b.y,z,[b.x,b.y,z],[X,b.y,z],34,e(wx?"width":"depth"),3);
     tag("td"+f.id,(wx?"D ":"W ")+n(f.pd),b.x,b.y+b.d/2,z,[b.x,b.y,z],[b.x,Y,z],34,e(wx?"depth":"width"),4);
     tag("th"+f.id,"H "+n(f.h),b.x,b.y,b.z0+(z-b.z0)/2,[b.x,b.y,b.z0],[b.x,b.y,z],34,e("height"),4);
+    const q=f.cellBox;if(q){tag("cw"+f.id,"Cell "+(wx?"W ":"D ")+n(f.cell.w),q.x+q.w/2,q.y,q.z1,[q.x,q.y,q.z1],[q.x+q.w,q.y,q.z1],34,e(wx?"cellWidth":"cellDepth"),4);tag("cd"+f.id,"Cell "+(wx?"D ":"W ")+n(f.cell.d),q.x,q.y+q.d/2,q.z1,[q.x,q.y,q.z1],[q.x,q.y+q.d,q.z1],34,e(wx?"cellDepth":"cellWidth"),4);tag("ch"+f.id,"Cell H "+n(f.ch),q.x,q.y,(q.z0+q.z1)/2,[q.x,q.y,q.z0],[q.x,q.y,q.z1],34,e("cellHeight"),4)}
     if(f.opening&&(f.floor===base||M.show.all)){const o=f.opening,zz=(f.floor===base?0:H+t+C+t)+m(o.bottom),a=m(o.position),c=m(o.position+o.width),at=f.side==="North"?W:f.side==="East"?L:0;
      tag("to"+f.id,"Opening "+n(o.width)+" × "+n(o.height),f.ns?(a+c)/2:at,f.ns?at:(a+c)/2,zz,f.ns?[a,at,zz]:[at,a,zz],f.ns?[c,at,zz]:[at,c,zz],26,e("ductWidth"),2)}});
    lines(ln,"#14202b",.8);
