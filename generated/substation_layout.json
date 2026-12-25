@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source_app": "acad_substation",
-  "updated_at": "2026-12-25T02:06:53.370Z",
+  "updated_at": "2026-12-25T02:25:49.855Z",
   "sample_data": true,
   "drawing_path": "generated/substation_layout.dxf",
   "drawing_url": "https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf",
@@ -46,7 +46,9 @@
     "minCeilingGap": 0,
     "slabThickness": 200,
     "sillHeight": 900,
-    "ahuHeight": 2500
+    "ahuHeight": 2500,
+    "ductOpeningClear": 100,
+    "transformerGap": 2000
   },
   "panels": [
     {
@@ -3719,6 +3721,149 @@
     "Stable DXF/JSON URLs are used by the connected cablescheduling app.",
     "DXF is an exchange drawing; native DWG requires AutoCAD Save As.",
     "Engineering review is required before use."
+  ],
+  "transformers": [
+    {
+      "id": "TR-01",
+      "rating": "PMCC / PCC transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "PMCC-01",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    },
+    {
+      "id": "TR-02",
+      "rating": "PMCC / PCC transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "PMCC-02",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    },
+    {
+      "id": "TR-03",
+      "rating": "PMCC / PCC transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "PMCC-03",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    },
+    {
+      "id": "TR-04",
+      "rating": "PMCC / PCC transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "PMCC-04",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    },
+    {
+      "id": "TR-05",
+      "rating": "6.6 kV transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "66IN-01",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    },
+    {
+      "id": "TR-06",
+      "rating": "6.6 kV transformer",
+      "side": "South",
+      "position": "",
+      "distance": 3000,
+      "width": 4000,
+      "depth": 3000,
+      "height": 3500,
+      "feeds": "66IN-02",
+      "ductWidth": 800,
+      "ductHeight": 600,
+      "ductBottom": 3500
+    }
+  ],
+  "txPlaceholder": true,
+  "busDuctOpenings": [
+    {
+      "id": "TR-01-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 4500,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    },
+    {
+      "id": "TR-02-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 11500,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    },
+    {
+      "id": "TR-03-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 18500,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    },
+    {
+      "id": "TR-04-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 25500,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    },
+    {
+      "id": "TR-05-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 65700,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    },
+    {
+      "id": "TR-06-OP",
+      "wall": "South",
+      "floor": 1,
+      "position": 71700,
+      "width": 1000,
+      "height": 800,
+      "bottom": 3400
+    }
   ],
   "build": {
     "panel_count": 118,

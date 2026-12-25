@@ -31,6 +31,9 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
 - **Floor** in the panel schedule (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
 - **Row** in the panel schedule is blank for automatic placement. A typed row keeps the panel there, and the automatic panels leave room for it. **Order** decides the position within the row.
+- **Transformers** tab: quantity, dimensions, side of the building and the panel each bus duct goes to. Wall openings are calculated from the bus ducts and appear in the plan, 3D, PDF and DXF. Layouts without transformers start with one per PMCC / PCC panel and 6.6 kV incomer, using placeholder sizes.
+- On the plan, click a panel to move it to another cutout, floor or ECR (including a new one), or drag it. Panels only drop onto cutouts. Drag a transformer to place it around the building.
+- The AutoLISP file draws panels at the `X_mm` / `Y_mm` positions in the panels CSV, on both floors. Doors, bus ducts, openings, AHU and transformers are in the DXF only.
 - Colours, category heights, building heights and the front direction of each row are set in the 3D view tab and saved with the project JSON and Excel template.
 - The checks cover panels, bus ducts, openings and AHU against the ceiling, and bus ducts against panels and each other. Panel heights include the base frame and top bus chamber.
 - Starting values: cellar 5,000 mm clear (project input). Panel floor 4,500 mm, slab 200 mm, window sill 900 mm and AHU 2,500 mm are assumptions to be confirmed.
