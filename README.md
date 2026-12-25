@@ -78,5 +78,6 @@ Without GitHub publication, browser edits remain in browser localStorage. Publis
 
 - **Colours**: every drawn item has one entry in `ITEMS` in `panel-colors.js`. Draw a new kind of item with `PanelColors.itemColors(settings.itemColors).key` and it appears on the Config page by itself. Panel categories are listed as they come into use.
 - **Database**: Neon Postgres project `puneet-cad`. Tables are in `db/schema.sql`: `projects`, `departments`, `ecrs`, `equipment` (one row for each panel, transformer, opening, bus duct or cable exit, with the full record in `data`) and `cable_records` (rows of the cable pages). `api/db.js` is the only code that reaches it and runs on Vercel.
-- **Automatic saving**: after the access code is entered once on a computer (kept in its browser until Disconnect), changes are saved a few seconds after they are made and read back to confirm. A copy saved by another computer is never replaced without asking.
-- **Settings in Vercel**: `DATABASE_URL`, `APP_ACCESS_CODE` (at least 12 characters, typed by users in the app), and for the network transfer and compute figures `NEON_PROJECT_ID` and `NEON_API_KEY` (a project-scoped key).
+- **Automatic saving**: changes are saved a few seconds after they are made and read back to confirm. A copy saved by another computer is never replaced without asking. A new computer opens the project saved last.
+- **Access**: there is no access code. Everyone who can open the app can read, change and remove the saved projects. `api/db.js` only refuses requests that come from other websites.
+- **Settings in Vercel**: `DATABASE_URL`, and for the network transfer and compute figures `NEON_PROJECT_ID` and `NEON_API_KEY` (a project-scoped key).

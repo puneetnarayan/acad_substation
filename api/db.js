@@ -1,24 +1,19 @@
 /* Server side of the database (Neon Postgres), run by Vercel at /api/db. The connection details never reach the browser.
    Settings, in the Vercel project under Environment Variables:
    DATABASE_URL      connection string of the Neon database
-   APP_ACCESS_CODE   the code users type in the app, at least 12 characters. Without it nothing is served.
    NEON_PROJECT_ID, NEON_API_KEY   optional: a project-scoped Neon key, for the network transfer and compute figures.
    Tables: db/schema.sql. */
 import {neon} from "@neondatabase/serverless";
-import {timingSafeEqual,createHash} from "node:crypto";
 
 // What each Neon plan includes per project and month. Source: neon.com/docs/introduction/plans, read on 25-Dec-2026.
 const GB=1e9,PLANS={free:{name:"Free",transfer:5*GB,compute:100},launch:{name:"Launch",transfer:500*GB},scale:{name:"Scale",transfer:500*GB}};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
-const hash=v=>createHash("sha256").update(String(v)).digest();
 const UUID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-async function refuse(request,query){
- const code=process.env.APP_ACCESS_CODE||"",missing=[["DATABASE_URL",process.env.DATABASE_URL],["APP_ACCESS_CODE",code.length>=12]].filter(x=>!x[1]).map(x=>x[0]);
- // While only the code is missing, say whether the database answers, so that the set-up can be checked. No data are given.
- if(missing.length){const reached=process.env.DATABASE_URL?await query("select 1").then(()=>true,e=>{console.error(e);return false}):undefined;return json({error:"The database is not set up yet.",missing,reached},503)}
- const given=(request.headers.get("authorization")||"").replace(/^Bearer /,"");
- return timingSafeEqual(hash(given),hash(code))?null:json({error:"The access code is not correct."},401);
+// Open to everyone who can open the app. Pages of other websites are refused.
+function refuse(request){
+ if(!process.env.DATABASE_URL)return json({error:"The database is not set up yet.",missing:["DATABASE_URL"]},503);
+ const from=request.headers.get("sec-fetch-site");return !from||from==="same-origin"||from==="none"?null:json({error:"Requests from other websites are not accepted."},403);
 }
 const sizeOf=t=>{const m=/^([\d.]+)\s*([kMGT]?)B$/.exec(t||"");return m?Number(m[1])*1024**" kMGT".indexOf(m[2]||" "):null};
 
@@ -37,7 +32,7 @@ async function usage(q){
 
 /* query(text, params) returns rows. Kept apart from the driver so that it can be tested with any Postgres. */
 export async function handle(request,query){
- const no=await refuse(request,query);if(no)return no;
+ const no=refuse(request);if(no)return no;
  try{
   const url=new URL(request.url),what=url.searchParams.get("what");
   if(request.method==="GET"){
