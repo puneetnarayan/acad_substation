@@ -42,6 +42,12 @@ export async function handle(request,query){
    return json({error:"Unknown request."},400);
   }
   const b=await request.json().catch(()=>null);if(!b||typeof b!=="object")return json({error:"The request could not be read."},400);
+  if(b.action==="department"||b.action==="removeDepartment"){
+   const name=String(b.name||"").trim().slice(0,80);if(!name)return json({error:"Enter the department name."},400);
+   if(b.action==="department"){await query("insert into departments(name) values($1) on conflict (lower(name)) do nothing",[name]);return json({ok:true})}
+   const gone=await query("delete from departments d where lower(name)=lower($1) and not exists(select 1 from ecrs where department_id=d.id) returning 1",[name]);
+   return gone.length?json({ok:true}):json({error:"an ECR still uses it, or used it before it was removed."},409);
+  }
   if(!UUID.test(b.ecr?.id||b.id||""))return json({error:"The ECR has no valid number."},400);
   if(b.action==="save"){
    if(!String(b.ecr.project||"").trim()||!String(b.ecr.name||"").trim())return json({error:"Enter the plant name and the ECR name first."},400);
