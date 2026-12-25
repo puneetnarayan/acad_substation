@@ -30,12 +30,12 @@ function renderColors(){
 }
 
 /* ---- Database ---- */
-const DB_CODE="puneetCadDbCode",DB_SEEN="acadDbSaved"; // the access code is kept for this browser tab only
-let db={state:"off"};
+const DB_CODE="puneetCadDbCode",DB_SEEN="acadDbSaved"; // the access code is kept on this computer until Disconnect
+let db={state:"off"},autoTimer=null,dbSaving=false,dbTold=false;const held=new Set(); // held: ECRs with another copy in the database, left for the user to decide
 const dbSeen=()=>{try{return JSON.parse(localStorage.getItem(DB_SEEN))||{}}catch(e){return {}}},keepSeen=m=>localStorage.setItem(DB_SEEN,JSON.stringify(m));
 const textMark=t=>{let a=5381,b=52711;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)^c}return (a>>>0).toString(36)+(b>>>0).toString(36)};
 async function dbCall(q,body){
- let r;try{r=await fetch("/api/db"+q,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+(sessionStorage.getItem(DB_CODE)||""),...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw Object.assign(new Error("The database service did not answer. Check the internet connection."),{kind:"none"})}
+ let r;try{r=await fetch("/api/db"+q,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+(localStorage.getItem(DB_CODE)||""),...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw Object.assign(new Error("The database service did not answer. Check the internet connection."),{kind:"none"})}
  const j=await r.json().catch(()=>null);if(j&&(r.ok||j.conflict))return j;
  throw Object.assign(new Error(j?.error||"The database service is not available at this address."),{kind:r.status===401?"code":r.status===503?"setup":"none",missing:j?.missing||[],reached:j?.reached});
 }
@@ -55,43 +55,66 @@ function ecrFromDb(e){
 /* What decides whether an ECR changed: not the order of the fields, empty lists, or what the cable pages write by themselves. */
 const plain=v=>Array.isArray(v)?v.filter(r=>!["Number_of_Substations","Puneet_CAD_Layout_Updated_At"].includes(r?.Setting)).map(plain):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().filter(k=>!["Layout_Updated_At","lists","cableTables"].includes(k)&&!(Array.isArray(v[k])&&!v[k].length)).map(k=>[k,plain(v[k])])):v;
 const markOf=(x,i)=>textMark(JSON.stringify(plain(ecrForDb(x,i))));
-/* saved, changed, or new, as far as this browser knows. */
-function dbStatus(x,i){const s=dbSeen()[x.id];return !s?"new":s.mark===markOf(x,i)?"saved":"changed"}
+/* saved, changed, new or held, as far as this browser knows. */
+function dbStatus(x,i){const s=dbSeen()[x.id];return held.has(x.id)?"held":!s||s.removed?"new":s.mark===markOf(x,i)?"saved":"changed"}
 async function refreshDb(){
- if(!sessionStorage.getItem(DB_CODE)&&db.state!=="setup"){try{await dbCall("?what=list")}catch(e){db={state:e.kind==="code"?"off":e.kind,error:e.kind==="code"?"":e.message,missing:e.missing,reached:e.reached}}return renderDb()}
+ if(!localStorage.getItem(DB_CODE)&&db.state!=="setup"){try{await dbCall("?what=list")}catch(e){db={state:e.kind==="code"?"off":e.kind,error:e.kind==="code"?"":e.message,missing:e.missing,reached:e.reached}}return renderDb()}
  db={...db,busy:"Reading the database…"};renderDb();
- try{const [use,list]=await Promise.all([dbCall("?what=usage"),dbCall("?what=list")]);db={state:"on",use,...list,at:new Date()}}
- catch(e){db={state:e.kind,error:e.message,missing:e.missing,reached:e.reached};if(e.kind==="code")sessionStorage.removeItem(DB_CODE)}
+ try{const [use,list]=await Promise.all([dbCall("?what=usage"),dbCall("?what=list")]);db={state:"on",use,...list,at:new Date()};queueDb(800)}
+ catch(e){db={state:e.kind,error:e.message,missing:e.missing,reached:e.reached};if(e.kind==="code")localStorage.removeItem(DB_CODE)}
  renderDb();
 }
-async function saveToDb(){
- saveCurrentLayout();if(!plantName.trim())return notify("Enter the plant name on Project details first.",true);
- db.busy="Saving…";renderDb();const done=[],kept=[];
+const dbRows=e=>[e.equipment,e.cables].map(g=>Object.values(g).reduce((n,l)=>n+l.length,0));
+/* Saves every ECR that changed, then reads the list back to confirm that the rows arrived.
+   auto: called by the app itself. It never replaces a copy saved elsewhere and never brings back a removed ECR; both wait for the user. */
+async function saveToDb(auto=false){
+ if(dbSaving)return;clearTimeout(autoTimer);saveCurrentLayout();if(!plantName.trim())return auto?setDbNote("Enter the plant name to save","bad"):notify("Enter the plant name on Project details first.",true);
+ dbSaving=true;if(!auto)held.clear();db.busy="Saving…";setDbNote("Saving to database…");showDb();const done=[],kept=[],sent=new Map();let failed=null;
  try{
   const list=(await dbCall("?what=list")).ecrs,seen=dbSeen(),same=(a,b)=>String(a||"").trim().toLowerCase()===String(b||"").trim().toLowerCase();
   for(let i=0;i<substationData.length;i++){
-   const x=substationData[i];
+   const x=substationData[i];if(auto&&(held.has(x.id)||seen[x.id]?.removed))continue;
    // The same ECR: by its number, or by project and name when it came from a file.
    const e=list.find(q=>q.id===x.id)||list.find(q=>same(q.project,plantName)&&same(q.name,x.name)&&!substationData.some(o=>o!==x&&o.id===q.id));
-   let known=seen[x.id]?.version??null;if(e&&e.id===x.id&&known===e.version&&seen[x.id].mark===markOf(x,i))continue;
+   let known=seen[x.id]?.version??null,mark=markOf(x,i);if(e&&e.id===x.id&&known===e.version&&seen[x.id].mark===mark)continue;
+   if(auto&&(e?!(e.id===x.id&&known===e.version):seen[x.id])){if(seen[x.id]?.mark!==mark||!e){held.add(x.id);kept.push(x.name)}continue}
    if(e&&!(e.id===x.id&&known===e.version)){
-    db.busy="";if(!await ask(x.name+" was saved in the database on "+dbDate(e.updated_at)+" from another computer or file. Replace it with the one open here?",{ok:"Replace",danger:true})){kept.push(x.name);continue}
+    db.busy="";if(!await ask(x.name+" was saved in the database on "+dbDate(e.updated_at)+" from another computer or file. Replace it with the one open here?",{ok:"Replace",danger:true})){held.add(x.id);kept.push(x.name);continue}
     if(e.id!==x.id){moveCableId(x.id,e.id);x.id=e.id}known=e.version;
    }
-   const r=await dbCall("",{action:"save",ecr:{...ecrForDb(x,i),version:e?known:null}});
-   if(r.conflict){kept.push(x.name);continue}
-   seen[x.id]={version:r.version,mark:markOf(x,i)};keepSeen(seen);done.push(x.name);
+   const body=ecrForDb(x,i);mark=markOf(x,i);const r=await dbCall("",{action:"save",ecr:{...body,version:e?known:null}});
+   if(r.conflict){held.add(x.id);kept.push(x.name);continue}
+   seen[x.id]={version:r.version,mark};keepSeen(seen);sent.set(x.id,{name:x.name,version:r.version,rows:dbRows(body)});done.push(x.name);
   }
-  saveSubstations();notify((done.length?"Saved to the database: "+done.join(", ")+".":kept.length?"":"Everything is already saved in the database.")+(kept.length?" Left as it was in the database: "+kept.join(", ")+".":""),kept.length>0);
- }catch(e){notify("Not saved to the database: "+e.message,true);if(e.kind==="code")sessionStorage.removeItem(DB_CODE)}
- db.busy="";await refreshDb();
+  if(sent.size){
+   const back=await dbCall("?what=list");db={...db,...back};
+   const lost=[...sent].filter(([id,v])=>{const e=back.ecrs.find(q=>q.id===id);return !e||e.version===v.version&&(e.equipment!==v.rows[0]||e.cable_rows!==v.rows[1])});
+   if(lost.length){lost.forEach(([id])=>delete seen[id]);keepSeen(seen);throw new Error("the rows of "+lost.map(l=>l[1].name).join(", ")+" did not all arrive.")}
+   saveSubstations();
+  }
+  if(!auto)notify((done.length?"Saved to the database: "+done.join(", ")+".":kept.length?"":"Everything is already saved in the database.")+(kept.length?" Left as it was in the database: "+kept.join(", ")+".":""),kept.length>0);
+  else if(kept.length)notify("Not saved automatically: "+kept.join(", ")+". The database has another copy, or it was removed there. On Config, Database, choose Open to use that copy, or Save to database to keep yours.",true);
+  dbTold=false;
+ }catch(e){failed=e;if(!auto||!dbTold)notify("Not saved to the database: "+e.message+(auto&&e.kind!=="code"?" The app will try again.":""),true);dbTold=auto;if(e.kind==="code")localStorage.removeItem(DB_CODE);else autoTimer=setTimeout(()=>autoSave(),60000)}
+ db.busy="";dbSaving=false;
+ if(failed)setDbNote(failed.kind==="code"?"Connect database":"Not in database yet","bad",failed.message);else dbNoteNow();
+ if(auto){if(failed?.kind==="code")db={state:"off"};showDb()}else await refreshDb();
+ if(!failed&&unsavedInDb())queueDb(); // something changed while saving
 }
+const unsavedInDb=()=>{const seen=dbSeen();return substationData.some((x,i)=>!held.has(x.id)&&!seen[x.id]?.removed&&dbStatus(x,i)!=="saved")};
+function autoSave(){if(dbSaving||!localStorage.getItem(DB_CODE))return dbNoteNow();if(unsavedInDb())return saveToDb(true);dbNoteNow()}
+/* Called after every change. Waits for a pause, so that one save covers several edits. */
+function queueDb(wait=5000){if(PUBLISHED_VIEW||dbSaving)return;clearTimeout(autoTimer);if(localStorage.getItem(DB_CODE))autoTimer=setTimeout(autoSave,wait)}
+function setDbNote(text,kind="",title=""){const b=$("dbNote");if(!b)return;b.textContent=text;b.className="dbnote "+kind;b.title=title||"Open the Database page"}
+function dbNoteNow(){if(!localStorage.getItem(DB_CODE))setDbNote("Connect database","","Save your work in the database automatically");else if(held.size)setDbNote("Database needs your choice","bad");else if(unsavedInDb())setDbNote("Not in database yet");else setDbNote("Saved in database","good")}
+// Refreshes the page unless the user is typing in it.
+const showDb=()=>{if(!$("dbBody").contains(document.activeElement)||!document.activeElement.matches("input"))renderDb()};
 async function openFromDb(id,name){
- saveCurrentLayout();const open=substationData.filter((x,i)=>dbStatus(x,i)!=="saved").map(x=>x.name);
+ clearTimeout(autoTimer);saveCurrentLayout();const open=substationData.filter((x,i)=>dbStatus(x,i)!=="saved").map(x=>x.name);
  if(!await ask("Open project “"+name+"” from the database? It replaces the substations open in the app."+(open.length?" Not saved in the database: "+open.join(", ")+".":""),{ok:"Open"}))return;
  try{
   const p=await dbCall("?what=project&id="+encodeURIComponent(id));if(!p.ecrs?.length)return notify("This project has no ECRs.",true);
-  if(stepTimer)recordStep();const seen=dbSeen(),got=p.ecrs.map(ecrFromDb);
+  held.clear();if(stepTimer)recordStep();const seen=dbSeen(),got=p.ecrs.map(ecrFromDb);
   $("cableSchedulingFrame").contentWindow?.postMessage({type:"PUNEET_CAD_FORGET"},location.origin);
   plantName=p.name;substationData=got.map(g=>g.x);localStorage.setItem("acadSubstationUserDataLoaded","1");
   got.forEach(g=>{const k=cableKeyOf(g.x);if(g.cables)localStorage.setItem(k,JSON.stringify(g.cables));else localStorage.removeItem(k)});
@@ -101,8 +124,8 @@ async function openFromDb(id,name){
  refreshDb();
 }
 async function removeFromDb(id,name){
- if(!await ask("Remove "+name+" from the database list? The copy open in the app is not changed.",{ok:"Remove",danger:true}))return;
- try{await dbCall("",{action:"remove",id});const s=dbSeen();delete s[id];keepSeen(s);notify(name+" removed from the database list.",false)}catch(e){notify(name+" was not removed: "+e.message,true)}refreshDb();
+ if(!await ask("Remove "+name+" from the database list? The copy open in the app is not changed, and is not saved again until you choose Save to database.",{ok:"Remove",danger:true}))return;
+ try{await dbCall("",{action:"remove",id});const s=dbSeen();s[id]={removed:true};keepSeen(s);held.delete(id);notify(name+" removed from the database list.",false)}catch(e){notify(name+" was not removed: "+e.message,true)}refreshDb();
 }
 const dbDate=v=>{const d=new Date(v);return String(d.getDate()).padStart(2,"0")+"-"+d.toLocaleString("en-GB",{month:"short"}).slice(0,3)+"-"+d.getFullYear()+" "+d.toTimeString().slice(0,5)};
 const dbSize=b=>b==null?"Not known":b<1e6?Math.round(b/1e3)+" KB":b<1e9?(b/1e6).toFixed(1)+" MB":(b/1e9).toFixed(2)+" GB";
@@ -117,18 +140,18 @@ function renderDb(){
  if(on)h+='<div class="card kpi dbkpi"><div><span>Database</span><strong>'+esc(u.project||u.name)+'</strong><span>'+(u.plan?"Neon "+u.plan+" plan"+(u.region?", "+esc(u.region):""):"Neon Postgres")+'</span></div>'+meter("Storage used",u.storage,b=>dbSize(b/1.073741824))+meter("Network transfer this month",u.transfer,dbSize,why)+meter("Compute this month",u.compute,v=>v.toFixed(1)+" CU-hours",why)+'</div>'
   +(u.period?.to?'<p class="hint">Transfer and compute start again on '+dbDate(u.period.to).split(" ")[0]+'. Neon updates these figures with a delay.</p>':"");
  else h+='<div class="panel"><h2>Connect</h2>'+(db.state==="setup"?'<p>The database service needs these settings in the Vercel project, under Environment Variables:</p><ul>'+db.missing.map(m=>'<li><b>'+esc(m)+'</b>: '+({APP_ACCESS_CODE:"a code you choose, at least 12 characters. Users type it here.",DATABASE_URL:"the connection string of the Neon database."}[m]||"")+'</li>').join("")+'</ul>'+(db.reached===undefined?"":'<p class="hint'+(db.reached?'">The app reaches the Neon database.':' error">The app could not reach the Neon database. Check DATABASE_URL.')+'</p>')+'<p class="hint">Deploy again after adding them, then choose Refresh.</p>'
-  :'<form id="dbForm" class="actions"><label for="dbCode">Access code</label><input id="dbCode" type="password" autocomplete="off" required><button class="btn primary">Connect</button></form><p class="hint">Kept until you close this browser tab. The app also works without the database: your data stay in this browser.</p>')+(db.error?'<p class="hint error" role="alert">'+esc(db.error)+'</p>':"")+'</div>';
- const state3={saved:["good","Saved"],changed:["pending","Changed since the last save"],new:["","Not in the database"]},units=x=>Object.values(ecrForDb(x,0).equipment).reduce((n,l)=>n+l.length,0);
+  :'<form id="dbForm" class="actions"><label for="dbCode">Access code</label><input id="dbCode" type="password" autocomplete="off" required><button class="btn primary">Connect</button></form><p class="hint">You do this once on each computer. After that, every change is saved in the database automatically. On a shared computer, choose Disconnect when you finish.</p>')+(db.error?'<p class="hint error" role="alert">'+esc(db.error)+'</p>':"")+'</div>';
+ const state3={saved:["good","Saved"],changed:["pending","Changed since the last save"],new:["","Not in the database"],held:["pending","Another copy in the database"]},units=x=>Object.values(ecrForDb(x,0).equipment).reduce((n,l)=>n+l.length,0);
  h+='<div class="card flush"><h2>ECRs open in the app</h2><div class="table-wrap gridt"><table><thead><tr class="groups"><th class="g-calc" colspan="3"><span>From the project</span></th><th class="g-entry"><span>Your entries</span></th><th class="g-calc" colspan="3"><span>Calculated</span></th></tr><tr class="heads"><th class="h-calc num">#</th><th class="h-calc">ECR</th><th class="h-calc">Project</th><th>Department</th><th class="h-calc">Building</th><th class="h-calc">Equipment items</th><th class="h-calc">Database</th></tr></thead><tbody>'
   +substationData.map((x,i)=>{const s=state3[dbStatus(x,i)];return '<tr><td class="num">'+(i+1)+'</td><td class="calc">'+esc(x.name)+'</td><td class="calc">'+esc(plantName)+'</td><td class="entry"><input data-dept="'+i+'" list="departmentList" value="'+esc(x.department||"")+'" placeholder="Type or choose" aria-label="Department of '+esc(x.name)+'"></td><td class="calc">'+esc(x.building)+'</td><td class="calc r">'+units(x)+'</td><td class="calc"><span class="pill '+s[0]+'">'+s[1]+'</span></td></tr>'}).join("")+'</tbody></table></div><p class="hint" style="padding:0 13px 10px">The project is the plant name on Project details.</p></div>';
  if(on){
   const groups=new Map();db.ecrs.forEach(e=>{if(!groups.has(e.project_id))groups.set(e.project_id,[]);groups.get(e.project_id).push(e)});
-  h+='<div class="card flush"><h2>In the database: '+many(u.counts?.projects??groups.size,"project")+', '+many(db.ecrs.length,"ECR")+'</h2>'+(db.ecrs.length?'<div class="table-wrap gridt"><table><thead><tr class="groups"><th class="g-calc" colspan="4"><span>Saved ECRs</span></th><th class="g-calc" colspan="3"><span>Rows stored</span></th><th class="g-calc" colspan="2"><span>Record</span></th></tr><tr class="heads"><th class="h-calc">Project</th><th class="h-calc">ECR</th><th class="h-calc">Department</th><th class="h-calc">Building</th><th class="h-calc">Panels</th><th class="h-calc">All equipment</th><th class="h-calc">Cable rows</th><th class="h-calc">Last saved</th><th class="h-calc"></th></tr></thead><tbody>'
+  h+='<div class="card flush"><h2>In the database: '+many(groups.size,"project")+', '+many(db.ecrs.length,"ECR")+'</h2>'+(db.ecrs.length?'<div class="table-wrap gridt"><table><thead><tr class="groups"><th class="g-calc" colspan="4"><span>Saved ECRs</span></th><th class="g-calc" colspan="3"><span>Rows stored</span></th><th class="g-calc" colspan="2"><span>Record</span></th></tr><tr class="heads"><th class="h-calc">Project</th><th class="h-calc">ECR</th><th class="h-calc">Department</th><th class="h-calc">Building</th><th class="h-calc">Panels</th><th class="h-calc">All equipment</th><th class="h-calc">Cable rows</th><th class="h-calc">Last saved</th><th class="h-calc"></th></tr></thead><tbody>'
    +[...groups.values()].flatMap(g=>g.map((e,i)=>'<tr><td class="calc">'+(i?"":'<button class="btn" type="button" data-open="'+e.project_id+'">Open</button> <b>'+esc(e.project)+'</b>')+'</td><td class="calc">'+esc(e.name)+'</td><td class="calc">'+esc(e.department||"")+'</td><td class="calc">'+esc(e.building||"")+'</td><td class="calc r">'+e.panels+'</td><td class="calc r">'+e.equipment+'</td><td class="calc r">'+e.cable_rows+'</td><td class="calc">'+dbDate(e.updated_at)+'</td><td class="calc"><button class="btn danger" type="button" data-drop="'+e.id+'">Remove</button></td></tr>')).join("")+'</tbody></table></div>':'<p class="hint" style="padding:0 13px 10px">Nothing saved yet. Choose Save to database.</p>')+'</div>';
  }
  box.innerHTML=h;
- if($("dbForm"))$("dbForm").onsubmit=e=>{e.preventDefault();sessionStorage.setItem(DB_CODE,$("dbCode").value);refreshDb()};
- $("dbForget").hidden=!sessionStorage.getItem(DB_CODE);
+ if($("dbForm"))$("dbForm").onsubmit=e=>{e.preventDefault();localStorage.setItem(DB_CODE,$("dbCode").value);refreshDb()};
+ $("dbForget").hidden=!localStorage.getItem(DB_CODE);
  box.querySelectorAll("[data-dept]").forEach(e=>e.onchange=()=>setDepartment(Number(e.dataset.dept),e.value));
  box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openFromDb(b.dataset.open,db.ecrs.find(e=>e.project_id===b.dataset.open).project));
  box.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>removeFromDb(b.dataset.drop,db.ecrs.find(e=>e.id===b.dataset.drop).name));
@@ -136,6 +159,8 @@ function renderDb(){
 function initConfig(){
  $("colorFind").oninput=renderColors;
  $("colorReset").onclick=async()=>{if(!await ask("Put every item and panel category back to its usual colour?",{ok:"Reset colours"}))return;changeColors("categoryColors",m=>Object.keys(m).forEach(k=>delete m[k]));changeColors("itemColors",m=>Object.keys(m).forEach(k=>delete m[k]),"All colours reset")};
- $("dbSave").onclick=saveToDb;$("dbRefresh").onclick=()=>refreshDb();$("dbForget").onclick=()=>{sessionStorage.removeItem(DB_CODE);db={state:"off"};renderDb()};
- renderDb();
+ $("dbSave").onclick=()=>saveToDb();$("dbNote").onclick=()=>showPage("config",1);$("dbRefresh").onclick=()=>refreshDb();$("dbForget").onclick=()=>{clearTimeout(autoTimer);held.clear();localStorage.removeItem(DB_CODE);db={state:"off"};dbNoteNow();renderDb()};
+ renderDb();if(PUBLISHED_VIEW)return;dbNoteNow();queueDb(3000);
+ window.addEventListener("online",()=>queueDb(1000));window.addEventListener("storage",e=>{if(e.key?.startsWith("acadCableWorkspace"))queueDb()}); // cable pages
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)autoSave()});
 }

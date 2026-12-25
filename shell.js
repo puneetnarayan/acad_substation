@@ -114,7 +114,7 @@ function initShell(){
  window.addEventListener("popstate",()=>{const p=pageFromHash();if(p)showPage(...p)});
  // The steps and the overview follow every change, wherever it is made.
  const save=saveSubstations,stats=updateStats,sw=switchSubstation;
- saveSubstations=()=>{save();showSaved();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
+ saveSubstations=()=>{save();showSaved();queueDb();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
  switchSubstation=i=>{if(stepTimer)recordStep();openedIssues.clear();fixTargets=[];sw(i);stepSilent=true;recordStep()};
  updateStats=(...a)=>{stats(...a);labelFields();decorateTables();paintSheets();trackIssues();renderOverview();renderColors();renderDb()};
 }
