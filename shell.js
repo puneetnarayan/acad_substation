@@ -98,7 +98,7 @@ function labelFields(){
  ["panelTable","openingTable","busTable","transformerTable"].forEach(id=>{const heads=[...$(id).querySelectorAll("th")].map(t=>t.textContent);$(id).querySelectorAll("tbody tr").forEach(r=>{const name=r.querySelector("[data-k]")?.value||"";[...r.cells].forEach((c,i)=>{const e=c.querySelector("[data-k],button");if(e&&!e.hasAttribute("aria-label"))e.setAttribute("aria-label",(heads[i]||"Remove")+" "+name)})})});
 }
 function initShell(){
- initTables();
+ initTables();initSheets();
  $("nav").innerHTML=MENU.map(([name,items])=>'<h2>'+name+'</h2>'+items.map(([k,label,ic])=>'<button type="button" class="side-btn" data-side-tab="'+k+'" title="'+esc(label)+'">'+icon(ic)+'<span class="side-label">'+esc(label)+'</span>'+(k==="issuesPage"?'<span class="n" hidden></span>':"")+'</button>').join("")).join("");
  $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-side-tab]");if(b){closeSmallMenu();showPage(b.dataset.sideTab)}});document.addEventListener("pointerdown",e=>{if(!e.target.closest("#sidebar"))closeSmallMenu()});$("help").onclick=()=>showPage("instructions");
  $("subTabs").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)showPage(currentPage,Number(b.dataset.view))});
@@ -116,7 +116,7 @@ function initShell(){
  const save=saveSubstations,stats=updateStats,sw=switchSubstation;
  saveSubstations=()=>{save();showSaved();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
  switchSubstation=i=>{if(stepTimer)recordStep();openedIssues.clear();fixTargets=[];sw(i);stepSilent=true;recordStep()};
- updateStats=(...a)=>{stats(...a);labelFields();decorateTables();trackIssues();renderOverview()};
+ updateStats=(...a)=>{stats(...a);labelFields();decorateTables();paintSheets();trackIssues();renderOverview()};
 }
 function startShell(){
  window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="PUNEET_CAD_OPEN")return;for(const k in PAGE_VIEWS){const i=PAGE_VIEWS[k].findIndex(v=>v.page===e.data.page);if(i>=0)return showPage(k,i)}});
