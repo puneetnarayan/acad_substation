@@ -1,4 +1,4 @@
-# ACAD Substation Layout Studio
+# Puneet_CAD Substation Layout Studio
 
 **Live app:** https://acad-substation.vercel.app  
 **Repository:** https://github.com/puneetnarayan/acad_substation
@@ -44,7 +44,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - `layout-rules.js` (placement and DXF) and `panel-colors.js` are shared by the app and `scripts/generate-layout.mjs`. `layout-3d.js` holds the 3D view and height checks. The 3D library (three.js) loads from jsDelivr when the tab is first opened.
 
 ## Master drawing rule
-The ACAD layout is the physical-layout master. Cable route definition and cable scheduling must reference reviewed panel coordinates, room geometry, openings, cut-outs and busducts from this layout. Do not infer routes from sample data or treat the illustrative committed DXF as an approved project drawing. The cable app must keep unresolved geometry/route inputs flagged until they are supplied and reviewed.
+The Puneet_CAD layout is the physical-layout master. Cable route definition and cable scheduling must reference reviewed panel coordinates, room geometry, openings, cut-outs and busducts from this layout. Do not infer routes from sample data or treat the illustrative committed DXF as an approved project drawing. The cable app must keep unresolved geometry/route inputs flagged until they are supplied and reviewed.
 
 ## AutoCAD workflow
 

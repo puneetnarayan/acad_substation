@@ -1,4 +1,4 @@
-# ACAD Substation — Cloudflare R2 project storage
+# Puneet_CAD Substation — Cloudflare R2 project storage
 
 This Worker stores **only the input Excel workbook** for each plant. Each plant is an R2 folder/prefix:
 
@@ -28,7 +28,7 @@ The Worker URL will look like `https://acad-substation-project-storage.<your-sub
 
 ## 3. Connect the app
 
-Open ACAD Substation and expand the **☁ Plant projects** panel in the sidebar. Under **Cloudflare connection**, enter the Worker URL and the same token used for the `STORAGE_TOKEN` secret, then click **Connect / test**.
+Open Puneet_CAD Substation and expand the **☁ Plant projects** panel in the sidebar. Under **Cloudflare connection**, enter the Worker URL and the same token used for the `STORAGE_TOKEN` secret, then click **Connect / test**.
 
 - **Refresh** lists plant folders currently in R2.
 - **Open** downloads that plant's stored workbook and imports its Excel sheets into the app. It asks before replacing current unsaved inputs.
@@ -47,4 +47,4 @@ Only `.xlsx` workbooks are accepted, up to 25 MB. No generated output files are 
 
 ## Important deployment note
 
-This repository change does not deploy the Worker or the Vercel application. Deploy the Worker and configure the URL/token first. The ACAD Substation app can then be deployed separately when explicitly approved.
+This repository change does not deploy the Worker or the Vercel application. Deploy the Worker and configure the URL/token first. The Puneet_CAD Substation app can then be deployed separately when explicitly approved.

@@ -47,7 +47,7 @@ const HELP=[
  ["Drawings and files",[
   {id:"pdf",title:"Export the A3 PDF",go:"previewTab",steps:["Click Export A3 Landscape PDF in Plan preview.","You get a plan and panel schedule for each floor with panels, plus the transformer sheet."]},
   {id:"dxf",title:"Download the DXF for AutoCAD",go:"previewTab",steps:["Under Quick Links, click Download DXF drawing.","Open it in AutoCAD, review it, and save it as DWG."]},
-  {id:"lisp",title:"Draw the panels with AutoLISP",go:"panels",steps:["Under Quick Links, download the panels CSV and the AutoLISP generator.","In AutoCAD, load the file with APPLOAD, run ACAD_SUBSTATION and choose the CSV. It draws the room, cutouts and panels."]},
+  {id:"lisp",title:"Draw the panels with AutoLISP",go:"panels",steps:["Under Quick Links, download the panels CSV and the AutoLISP generator.","In AutoCAD, load the file with APPLOAD, run PUNEET_CAD and choose the CSV. It draws the room, cutouts and panels."]},
   {id:"excel",title:"Back up or edit all data in Excel",go:"panels",steps:["Click Download all data (Excel) in the sidebar. It holds every ECR.","Edit the workbook and load it with Upload / update template."]},
   {id:"csv",title:"Import or export the panel list (CSV)",go:"panels",steps:["Under Quick Links, use Export panels CSV and Upload panel CSV.","An upload replaces the panels of the active ECR."]},
   {id:"json",title:"Save or load a project file (JSON)",go:"panels",steps:["Under Quick Links, use Export project JSON and Upload project JSON.","The file holds the active ECR with its settings, openings, bus ducts and transformers."]}]],

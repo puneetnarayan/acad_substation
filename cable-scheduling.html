@@ -104,7 +104,7 @@ async function refreshDrawingAvailability(){
   ]);
   const dxf=checks[0],json=checks[1];
   if(!box.isConnected)return;
-  // Always show the embedded ACAD layout workspace. A missing/unpublished DXF
+  // Always show the embedded Puneet_CAD layout workspace. A missing/unpublished DXF
   // must not hide the drawing view when the JSON sidecar is available.
   if(json.ok && json.payload){
     const sample=!!json.payload.sample_data;
@@ -112,14 +112,14 @@ async function refreshDrawingAvailability(){
     box.innerHTML='<span class="pill '+(dxf.ok?'good':'pending')+'">'+(dxf.ok?'DXF file available':'DXF file not confirmed')+'</span> <span class="pill '+(sample?'pending':'good')+'">'+(sample?'Illustrative sample layout':'Published project layout')+'</span><br><span class="muted">Layout JSON loaded from generated/substation_layout.json. '+(dxf.ok?'Download the DXF for CAD review. ':'The embedded layout workspace is still shown below; use its preview/export controls while the DXF file is published or connectivity is restored. ')+(sample?'This is sample data, not an approved project drawing.':'Verify the layout before cable routing.')+'</span>';
   } else {
     renderPublishedLayoutPreview(latestSubstationLayout||{sample_data:true,updated_at:'Live JSON unavailable',settings:{},panels:[]});
-    box.innerHTML='<span class="pill pending">Live drawing files could not be confirmed</span><br><span class="muted">The embedded ACAD Substation workspace is shown below as a fallback. Refresh after publishing the layout JSON/DXF or check network access.</span>';
+    box.innerHTML='<span class="pill pending">Live drawing files could not be confirmed</span><br><span class="muted">The embedded Puneet_CAD Substation workspace is shown below as a fallback. Refresh after publishing the layout JSON/DXF or check network access.</span>';
   }
 }
 function renderPublishedLayoutPreview(payload){
   const host=document.getElementById('publishedLayoutPreview'); if(!host)return;
   const sample=!!payload?.sample_data;
   const updated=String(payload?.updated_at||'timestamp unavailable').replace(/[<>&"]/g,'');
-  host.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div><strong style="font-size:12px;color:var(--navy)">ACAD Substation drawing — source app view</strong><div class="muted" style="font-size:10px">Repository JSON updated: '+updated+' · '+(sample?'ILLUSTRATIVE SAMPLE':'PROJECT LAYOUT')+'</div></div><div class="actions"><button class="btn primary" id="refreshEmbeddedAcad">Refresh drawing</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf?download='+Date.now()+'" download="substation_layout.dxf" target="_blank" rel="noopener">Download DXF</a></div></div><div style="border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#f5f7f8"><iframe id="embeddedAcadStudio" title="ACAD Substation Layout Studio" src="https://acad-substation.vercel.app/?published=1&refresh='+Date.now()+'" loading="eager" style="display:block;width:100%;height:620px;border:0;background:#f5f7f8"></iframe></div><div class="muted" style="font-size:10px;margin-top:4px">Refresh reloads the latest published JSON into the embedded ACAD Studio. Use its Export A3 Landscape PDF control for the source drawing\'s colours and orientation.</div>';
+  host.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div><strong style="font-size:12px;color:var(--navy)">Puneet_CAD Substation drawing — source app view</strong><div class="muted" style="font-size:10px">Repository JSON updated: '+updated+' · '+(sample?'ILLUSTRATIVE SAMPLE':'PROJECT LAYOUT')+'</div></div><div class="actions"><button class="btn primary" id="refreshEmbeddedAcad">Refresh drawing</button><a class="btn" href="https://raw.githubusercontent.com/puneetnarayan/acad_substation/main/generated/substation_layout.dxf?download='+Date.now()+'" download="substation_layout.dxf" target="_blank" rel="noopener">Download DXF</a></div></div><div style="border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#f5f7f8"><iframe id="embeddedAcadStudio" title="Puneet_CAD Substation Layout Studio" src="https://acad-substation.vercel.app/?published=1&refresh='+Date.now()+'" loading="eager" style="display:block;width:100%;height:620px;border:0;background:#f5f7f8"></iframe></div><div class="muted" style="font-size:10px;margin-top:4px">Refresh reloads the latest published JSON into the embedded Puneet_CAD Studio. Use its Export A3 Landscape PDF control for the source drawing\'s colours and orientation.</div>';
   const refresh=document.getElementById('refreshEmbeddedAcad');if(refresh)refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='Refreshing…';const status=document.getElementById('drawingAvailabilityStatus');try{await loadPublishedSubstationLayout(false);const frame=document.getElementById('embeddedAcadStudio');if(frame)frame.src='https://acad-substation.vercel.app/?published=1&refresh='+Date.now();if(status)status.innerHTML='<span class="pill good">Latest published layout refreshed</span> <span class="muted">'+new Date().toLocaleTimeString()+'</span>';}catch(e){if(status)status.textContent='Refresh failed: '+e.message;}finally{refresh.disabled=false;refresh.textContent='Refresh drawing';}});
 }
 
@@ -144,15 +144,15 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
     Depth_mm:p.Depth_mm??p.depth??'',
     Height_mm:p.Height_mm??p.height??'',
     Source_File:'generated/substation_layout.json',
-    Source_App:'ACAD Substation Layout Studio',
+    Source_App:'Puneet_CAD Substation Layout Studio',
     Drawing_URL:SUBSTATION_LAYOUT_DXF_URL,
     Layout_Updated_At:stamp,
     Processing_Status:'STRUCTURED LAYOUT LOADED — verify drawing before route use',
     Review_Status:'PENDING'
   }));
   sampleData.Panel_Layout=panelRows;
-  // ACAD Substation is the master source for layout-derived engineering data.
-  // Tray row count follows ACAD's cutoutCount exactly; no tray capacity is guessed.
+  // Puneet_CAD Substation is the master source for layout-derived engineering data.
+  // Tray row count follows Puneet_CAD's cutoutCount exactly; no tray capacity is guessed.
   const settings=payload.settings||{};
   const numOr=(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback;
   const substationCount=Math.max(1,numOr(settings.substationCount,1));
@@ -167,7 +167,7 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
       Cutout_Row:i+1,Cutout_Width_mm:numOr(settings.cutoutWidth,0),
       Room_Length_mm:numOr(settings.roomX,0),Room_Depth_mm:numOr(settings.roomY,0),
       Source_App:'acad_substation',Source_File:'generated/substation_layout.json',
-      Layout_Updated_At:stamp,Master_Data_Status:'Derived from ACAD Substation',
+      Layout_Updated_At:stamp,Master_Data_Status:'Derived from Puneet_CAD Substation',
       Review_Status:'PENDING — specify tray width, type, capacity and route'};
   });
   sampleData.Project_Settings=[
@@ -181,8 +181,8 @@ async function loadPublishedSubstationLayout(showAlert=false,suppliedPayload=nul
     {Setting:'Room_Length_X_mm',Value:numOr(settings.roomX,0)},
     {Setting:'Room_Depth_Y_mm',Value:numOr(settings.roomY,0)},
     {Setting:'Building_Configuration',Value:settings.buildingConfig||''},
-    {Setting:'ACAD_Layout_Updated_At',Value:stamp},
-    {Setting:'Data_Status',Value:payload.sample_data?'ACAD master contains illustrative sample data — verify before engineering use':'Loaded from published ACAD master data — engineering review required'}
+    {Setting:'Puneet_CAD_Layout_Updated_At',Value:stamp},
+    {Setting:'Data_Status',Value:payload.sample_data?'Puneet_CAD master contains illustrative sample data — verify before engineering use':'Loaded from published Puneet_CAD master data — engineering review required'}
   ];
   const acadEquipment=panelRows.map(p=>({
     Equipment_ID:p.Panel_ID,Engineering_Tag:p.Panel_Tag,Equipment_Type:p.Panel_Type||'Panel',
@@ -265,7 +265,7 @@ function renderModule(page) {
     const keys = rows.length ? Object.keys(rows[0]) : [];
     const table = rows.length ? '<div class="table-wrap"><table><thead><tr>'+keys.map(k=>'<th>'+escapeHtml(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+keys.map(k=>{const v=r[k];const blank=v===undefined||v===null||String(v).trim()==='';return '<td contenteditable="true" spellcheck="false" data-edit-sheet="'+escapeHtml(sheet||'')+'" data-edit-row="'+(rows.indexOf(r))+'" data-edit-field="'+escapeHtml(k)+'" class="'+(blank?'flagged-cell':'')+'" title="Editable field — changes recalculate checks automatically'+(blank?'; missing input requires review':'')+'">'+(blank?'':escapeHtml(String(v)))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>' : '<div class="empty-state">No sample records are available for this module yet. Import a workbook or load sample data.</div>';
     const descriptions = {
-      'Substation Layout':'Loads the latest published panel layout from ACAD Substation Layout Studio, with stable links to the shared DXF drawing and JSON sidecar.',
+      'Substation Layout':'Loads the latest published panel layout from Puneet_CAD Substation Layout Studio, with stable links to the shared DXF drawing and JSON sidecar.',
       'Tray Allocation':'Propose assignments only when cable outside diameter, route-to-tray candidates and usable tray capacity are supplied. Existing assignments are preserved; unresolved cables remain unevaluated.',
       'Tray Cross Sections':'Tier and tray-width preview. Width utilisation figures are illustrative and not engineering-validated.',
       'Reports & Exports':'Review sample cable records and download the sample workbook.',
@@ -397,7 +397,7 @@ function renderModule(page) {
   document.getElementById('downloadSampleBtn').addEventListener('click', downloadWorkbook);
   function downloadWorkbook() {
     if(!window.XLSX){alert('Excel workbook library did not load. Check your internet connection and reload.');return;}
-    // The ACAD parent deliberately clears an unsaved ECR workspace on first sync.
+    // The Puneet_CAD parent deliberately clears an unsaved ECR workspace on first sync.
     // Build a temporary complete sample for this download, without altering that ECR workspace.
     const workspaceSnapshot=JSON.parse(JSON.stringify(sampleData));
     const rebuildSampleForDownload=!(sampleData.JB_Register||[]).length || !(sampleData.Instrument_Register||[]).length ||
@@ -460,7 +460,7 @@ function renderModule(page) {
     const summaryRows=[
       ['Cable Scheduling Sample Workbook','Value'],
       ['Workbook Status','ILLUSTRATIVE SAMPLE — NOT FOR CONSTRUCTION'],
-      ['Master Layout Source','ACAD Substation Layout Studio; generated/substation_layout.json when published'],
+      ['Master Layout Source','Puneet_CAD Substation Layout Studio; generated/substation_layout.json when published'],
       ['Drawing Source','generated/substation_layout.dxf when published; uploaded DWG/DXF files are reference-only until geometry extraction is implemented'],
       ['Cable Schedule Records',cables.length],
       ['Generated Sample Trunk Cables (PLC/RIO to JB)',trunk],
@@ -475,7 +475,7 @@ function renderModule(page) {
       ['Network Racks',(sampleData.Equipment_Master||[]).filter(x=>String(x.Type||'').toLowerCase().includes('network rack')).length],
       ['ECR Rule','Keep each ECR separate; an ECR with no layout inputs must remain blank for ECR-specific layout data'],
       ['Engineering Caveat','Cable lengths are illustrative. Route IDs, tray IDs, cable size/specification and measured lengths require confirmation.'],
-      ['Next Step','Publish the approved ACAD layout, refresh Cable Scheduling, then validate endpoints, cable specifications, routes and tray allocations.']
+      ['Next Step','Publish the approved Puneet_CAD layout, refresh Cable Scheduling, then validate endpoints, cable specifications, routes and tray allocations.']
     ];
     const summary=XLSX.utils.aoa_to_sheet(summaryRows);
     summary['!cols']=[{wch:48},{wch:105}];
@@ -486,8 +486,8 @@ function renderModule(page) {
     const readme=XLSX.utils.aoa_to_sheet([
       ['ReadMe','Instructions'],
       ['Purpose','Illustrates the Cable Scheduling app data structure and provisional cable generation.'],
-      ['Source of truth','ACAD Substation is the master for ECR layout data.'],
-      ['Drawing visibility','The embedded ACAD workspace can display the layout; downloading/viewing a DWG/DXF requires the generated file to be published.'],
+      ['Source of truth','Puneet_CAD Substation is the master for ECR layout data.'],
+      ['Drawing visibility','The embedded Puneet_CAD workspace can display the layout; downloading/viewing a DWG/DXF requires the generated file to be published.'],
       ['Sample registers','Includes 75 junction boxes, 150 instruments, PLC/RIO panels, battery charger, UPS units and network racks in Equipment_Master and Panel_Layout.'],
       ['Sample records','Rows marked ILLUSTRATIVE SAMPLE or PROVISIONAL SAMPLE are not approved engineering data.'],
       ['Equipment layout','Equipment dimensions are illustrative; X/Y positions remain blank until approved layout inputs are provided.'],
@@ -998,7 +998,7 @@ document.getElementById('clearDataBtn').addEventListener('click',()=>{
 });
 // Populate sample data automatically whenever the app is opened.
 loadSampleData();
-// Receive live active-ECR data from the ACAD Substation master.
+// Receive live active-ECR data from the Puneet_CAD Substation master.
 // Each ECR has an independent browser-local cable engineering workspace.
 const ECR_WORKSPACE_STORAGE_PREFIX='acadCableWorkspace:v1:';
 let activeEcrStorageKey=null;
@@ -1039,7 +1039,7 @@ window.addEventListener('message',event=>{
   const ecr=payload.ecr||{},title=document.getElementById('topTitle');
   if(title)title.textContent='Cable Scheduling & Tray Allocation · '+(ecr.name||'Active ECR');
   const notice=document.querySelector('#pageContent .notice');
-  if(notice)notice.innerHTML='<strong>'+(hasSavedWorkspace?'Saved ECR workspace restored.':'Blank ECR workspace.')+'</strong> '+escapeHtml(ecr.name||'Secondary ECR')+'. '+(hasSavedWorkspace?'This ECR’s locally saved cable, route and tray data have been restored; its ACAD layout remains blank until inputs are provided.':'No sample cable schedule, routes, trays or equipment data are carried over from ECR1. Add/import approved engineering inputs for this ECR.')+' Workspace data are saved in this browser only.';
+  if(notice)notice.innerHTML='<strong>'+(hasSavedWorkspace?'Saved ECR workspace restored.':'Blank ECR workspace.')+'</strong> '+escapeHtml(ecr.name||'Secondary ECR')+'. '+(hasSavedWorkspace?'This ECR’s locally saved cable, route and tray data have been restored; its Puneet_CAD layout remains blank until inputs are provided.':'No sample cable schedule, routes, trays or equipment data are carried over from ECR1. Add/import approved engineering inputs for this ECR.')+' Workspace data are saved in this browser only.';
   loadSampleData();
   return;
  }
@@ -1049,11 +1049,11 @@ window.addEventListener('message',event=>{
   loadSampleData();
   saveActiveEcrWorkspace();
   const ecr=payload.ecr||{},title=document.getElementById('topTitle');
-  latestSubstationLayoutStatus='Live ACAD layout synced · '+(ecr.name||'active ECR');
+  latestSubstationLayoutStatus='Live Puneet_CAD layout synced · '+(ecr.name||'active ECR');
   if(title)title.textContent='Cable Scheduling & Tray Allocation · '+(ecr.name||'Active ECR');
   const notice=document.querySelector('#pageContent .notice');
-  if(notice)notice.innerHTML='<strong>Live ACAD master data.</strong> '+escapeHtml(ecr.name||'Active ECR')+' · '+(payload.panels||[]).length+' panel(s) · room '+escapeHtml(payload.settings?.roomX??'')+' × '+escapeHtml(payload.settings?.roomY??'')+' mm. Switch ECR in ACAD Substation to refresh. Cable routes, cable sizes and tray capacities remain separate engineering inputs and are not inferred.';
- }).catch(err=>console.warn('Could not apply live ACAD ECR data',err));
+  if(notice)notice.innerHTML='<strong>Live Puneet_CAD master data.</strong> '+escapeHtml(ecr.name||'Active ECR')+' · '+(payload.panels||[]).length+' panel(s) · room '+escapeHtml(payload.settings?.roomX??'')+' × '+escapeHtml(payload.settings?.roomY??'')+' mm. Switch ECR in Puneet_CAD Substation to refresh. Cable routes, cable sizes and tray capacities remain separate engineering inputs and are not inferred.';
+ }).catch(err=>console.warn('Could not apply live Puneet_CAD ECR data',err));
 });
 // Persist edits in the active ECR workspace as the user works.
 document.addEventListener('change',()=>saveActiveEcrWorkspace());
@@ -1061,6 +1061,6 @@ document.addEventListener('input',()=>{if(activeEcrStorageKey){clearTimeout(wind
 window.addEventListener('beforeunload',saveActiveEcrWorkspace);
 if(window.parent!==window)window.parent.postMessage({type:'ACAD_CABLE_SYNC_REQUEST'},location.origin);
 // Fallback for standalone use; the parent sends the selected ECR after iframe load.
-loadPublishedSubstationLayout(false).catch(err=>{latestSubstationLayoutStatus='Published layout unavailable; waiting for live ACAD master data';console.warn(err);});
+loadPublishedSubstationLayout(false).catch(err=>{latestSubstationLayoutStatus='Published layout unavailable; waiting for live Puneet_CAD master data';console.warn(err);});
 </script></body>
 </html>
