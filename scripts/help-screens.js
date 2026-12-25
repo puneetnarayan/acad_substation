@@ -54,6 +54,7 @@ const SHOTS={
  "drag-transformer":async t=>t.drag(await t.dom('[data-body="3"]'),await t.at(48000,30000)),
  "duct-end":async t=>{const q=await t.panel("PMCC-04");await t.drag(await t.dom('[data-duct="1"]'),await t.at(q.x+1500,q.y))},
  "duct-move":async t=>{const a=await t.p.evaluate(()=>{const f=txFeed(readSettings(),calculatePlacements(readSettings()))[5];return [f.cx-1500,f.bend]});await t.p.mouse.dblclick(...await t.at(...a));await t.p.waitForTimeout(500);await t.drag(await t.at(...a),await t.at(a[0],5800))},
+ "panel-ducts":async t=>{await t.stage("overview");await t.p.evaluate(()=>{setPanelDuct(state.panels.find(p=>p.id==="PMCC-01"),"","TR-02");openEdit3d("panel","PMCC-01")});await t.p.waitForTimeout(300);await t.p.locator("#edit3d .ducts").scrollIntoViewIfNeeded();await t.mark("#edit3d .ducts")},
  "duct-quantity":async t=>{await t.tab("transformers");const i=await t.p.locator("#lineupDuctTable tbody tr").evaluateAll(r=>r.findIndex(x=>/^PMCC/.test(x.textContent)));await t.p.fill('[data-lineup="'+i+'"]',"5");await t.p.keyboard.press("Tab");await t.mark("#lineupDuctTable")},
  "wall-openings":async t=>{await t.tab("transformers");await t.mark("#ductOpeningTable")},
  "other-ducts":async t=>{await t.tab("busducts");await t.p.click("#addBus");await t.mark("#addBus","#busTable")},

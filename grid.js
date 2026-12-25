@@ -27,7 +27,8 @@ const TABLES={
   calc:[["Duct height",o=>(+o.top||0)-(+o.bottom||0)],["From west wall",o=>(+o.x||0)-(+o.width||0)/2],["From south wall",o=>(+o.y||0)-(+o.depth||0)/2]],quick:["id","type","service","x","y","width","depth"],
   fresh:()=>({id:nextIdIn(state.buses,"BUS-"+String(state.buses.length).padStart(2,"0")),type:"LV Bus Duct",service:"",x:10000,y:10000,width:1000,depth:800,bottom:2500,top:3500,connected:""}),copy:o=>({x:(+o.x||0)+(+o.width||0)+500})}
 };
-function feedChoices(){const fed=p=>/pmcc|pcc|6\.6\s*kv/i.test(p.type||"")&&!/imcc/i.test(p.type||"");return [["","No bus duct"],...state.panels.filter(fed),...state.panels.filter(p=>!fed(p))].map(p=>Array.isArray(p)?p:[p.id,p.id])}
+const isFedPanel=p=>/pmcc|pcc|6\.6\s*kv/i.test(p.type||"")&&!/imcc/i.test(p.type||"");
+function feedChoices(){const fed=isFedPanel;return [["","No bus duct"],...state.panels.filter(fed),...state.panels.filter(p=>!fed(p))].map(p=>Array.isArray(p)?p:[p.id,p.id])}
 /* Own columns: those listed in the substation, and any that a row brought along from another substation. */
 const ownColumns=(key,st=state)=>[...new Set([...(st.columns?.[key]||[]),...(st[key]||[]).flatMap(o=>Object.keys(o).filter(k=>k.startsWith(OWN)).map(k=>k.slice(OWN.length)))])];
 const allFields=cfg=>[...cfg.fields,...ownColumns(cfg.key).map(n=>[OWN+n,n,"text",,110])];
