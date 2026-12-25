@@ -47,3 +47,8 @@ body.embed{grid-template-columns:minmax(0,1fr)}.embed #sidebar,.embed #topbar{di
 /* The number, ID and type of a panel have the colour of its type, and a line shows where the type changes. */
 #panelTable tr.cat td:nth-child(-n+3):not(.check){background:color-mix(in srgb,var(--cat,transparent) 24%,var(--card))}#panelTable tr.newtype td{border-top:3px solid var(--cat)}
 th[aria-sort]{cursor:pointer}th[aria-sort]:hover{color:var(--acc)}th[aria-sort=ascending] span::after{content:" \25B2";font-size:9px}th[aria-sort=descending] span::after{content:" \25BC";font-size:9px}
+
+/* Config */
+.swatch{display:inline-block;width:26px;height:14px;border:1.5px solid;border-radius:3px;vertical-align:-2px;margin-right:6px}#colorTable table{width:auto;min-width:min(100%,860px)}#colorTable input[type=text]{width:88px;font-family:ui-monospace,Consolas,monospace}#colorTable td.calc .btn{min-height:22px;padding:0 7px}
+.dbkpi>div>span{display:block}.meter{height:7px;border-radius:4px;background:var(--line2);margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;border-radius:4px;background:var(--acc)}.meter .warn{background:#c98500}.meter .bad{background:#c0392b}#dbBody .card>h2{padding:11px 13px 0}#dbBody td .btn{min-height:22px;padding:0 7px}#dbCode{border:1px solid var(--field);background:var(--card);border-radius:5px;padding:3px 7px;min-height:30px}
+#colorTable input[type=color]{height:22px}#colorFind{border:1px solid var(--field);background:var(--card);border-radius:5px;padding:3px 7px;min-height:30px}#dbBody .card>h2{margin-bottom:9px}

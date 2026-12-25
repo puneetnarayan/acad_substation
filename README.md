@@ -73,3 +73,9 @@ The committed DXF is a CAD exchange drawing, not a native DWG. Generated geometr
 ## Data handling
 
 Without GitHub publication, browser edits remain in browser localStorage. Published project inputs are committed to this repository so the other application can read the shared outputs. Do not publish confidential project data to a public repository.
+
+## Config, colours and database
+
+- **Colours**: every drawn item has one entry in `ITEMS` in `panel-colors.js`. Draw a new kind of item with `PanelColors.itemColors(settings.itemColors).key` and it appears on the Config page by itself. Panel categories are listed as they come into use.
+- **Database**: Neon Postgres project `puneet-cad`. Tables are in `db/schema.sql`: `projects`, `departments`, `ecrs`, `equipment` (one row for each panel, transformer, opening, bus duct or cable exit, with the full record in `data`) and `cable_records` (rows of the cable pages). `api/db.js` is the only code that reaches it and runs on Vercel.
+- **Settings in Vercel**: `DATABASE_URL`, `APP_ACCESS_CODE` (at least 12 characters, typed by users in the app), and for the network transfer and compute figures `NEON_PROJECT_ID` and `NEON_API_KEY` (a project-scoped key).

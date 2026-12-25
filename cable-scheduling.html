@@ -1024,7 +1024,7 @@ loadSampleData();
 // Receive live active-ECR data from the Puneet_CAD Substation master.
 // Each ECR has an independent browser-local cable engineering workspace.
 const ECR_WORKSPACE_STORAGE_PREFIX='acadCableWorkspace:v1:';
-let activeEcrStorageKey=null;
+let activeEcrStorageKey=null,activeEcrId=null;
 function ecrWorkspaceKey(payload){
  const plant=String(payload?.settings?.plantName||payload?.settings?.projectName||'Default Plant').trim().toLowerCase();
  const ecr=String(payload?.ecr?.name||('ECR'+(Number(payload?.ecr?.index||0)+1))).trim().toLowerCase();
@@ -1049,11 +1049,14 @@ function restoreEcrWorkspace(payload){
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin)return;
  if(event.data?.type==='ACAD_DOWNLOAD_CABLE_EXCEL'){exportWorkbook();return}
+ if(event.data?.type==='PUNEET_CAD_FORGET'){activeEcrStorageKey=activeEcrId=null;return}
  if(event.data?.type==='PUNEET_CAD_PAGE'){if(event.data.page!==currentPage)showPage(event.data.page);return}
  if(event.data?.type!=='ACAD_SUBSTATION_ECR_SYNC'||!event.data.payload)return;
  const payload=event.data.payload;activeEcrName=payload.ecr?.name||'';
  // Commit the outgoing ECR before switching, then load only the destination ECR's saved data.
- saveActiveEcrWorkspace();
+ // A renamed ECR keeps its data: write them under the new name, not the old one.
+ if(payload.ecr?.id&&payload.ecr.id===activeEcrId&&activeEcrStorageKey&&!payload.ecr.shared)activeEcrStorageKey=ecrWorkspaceKey(payload);
+ saveActiveEcrWorkspace();activeEcrId=payload.ecr?.id||null;
  const hasSavedWorkspace=restoreEcrWorkspace(payload);
  const isBlankSecondaryEcr=Number(payload.ecr?.index)>0&&Array.isArray(payload.panels)&&payload.panels.length===0;
  if(isBlankSecondaryEcr){

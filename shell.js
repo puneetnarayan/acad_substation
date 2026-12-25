@@ -1,7 +1,7 @@
 /* Menu, top bar, dashboard, issues, exports list and undo of the layout app. initShell() runs at the end of index.html.
    Every page is one entry here: [key, label, icon, views]. A view is a pane of index.html, or a page of
    cable-scheduling.html shown in the frame. A page with several views gets tabs. */
-const ICONS={dashboard:"M2 2h5v6H2zM9 2h5v3.500H9zM9 7.500h5V14H9zM2 10h5v4H2z",project:"M2 4.500h4l1.500 1.500H14v7H2zM2 4.500V3h4",substations:"M2 14V6l6-4 6 4v8M6 14v-4h4v4",panels:"M2 2.500h3.500v11H2zM6.300 2.500h3.500v11H6.300zM10.500 2.500H14v11h-3.500zM3.800 5v.1M8 5v.1M12.200 5v.1",room:"M2 2h12v12H2zM2 9h5M10 9h4M7 14v-2",openings:"M4 14V2h8v12M2 14h12M9.500 8v.500",transformers:"M4.500 5.500a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0M4.500 10.500a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0",busducts:"M2 5h9v9M2 8h6v6M2 5v3M8 14h3",plan:"M2 3h12v10H2zM4.500 6h7M4.500 10h4",view3d:"m8 1.500 6 3.200v6.600l-6 3.200-6-3.200V4.700zM2 4.700l6 3.300 6-3.300M8 8v6.500",equipment:"M2 3h12v4H2zM2 9h12v4H2zM4.500 5v.1M4.500 11v.1",feeders:"M3 2v12M3 5h6v3M3 11h8M9 8h4M11 9.500v3",cables:"M2 4h12M2 8h12M2 12h12M5.500 2.500v11",routes:"M3 13V8h10V3M1.800 13h2.400M11.500 4.500 13 3l1.500 1.500",trays:"M2 5v6h12V5M5 11V8.500M8 11V8.500M11 11V8.500",issues:"M8 2 1.800 13.500h12.400zM8 6.500v3M8 11.500v.1",rules:"M3 2h10v12H3zM5.500 5.500h5M5.500 8h5M5.500 10.500h3",exports:"M4 1.500h5.500L13 5v9.500H4zM9.500 1.500V5H13M6.500 12V9.500M8.500 12V7.500M10.500 12v-1.500",history:"M8 8V4.500M8 8l2.500 1.500M2.500 8a5.500 5.500 0 1 0 1.700-4L2.500 5.500M2.500 2.500v3h3"};
+const ICONS={dashboard:"M2 2h5v6H2zM9 2h5v3.500H9zM9 7.500h5V14H9zM2 10h5v4H2z",project:"M2 4.500h4l1.500 1.500H14v7H2zM2 4.500V3h4",substations:"M2 14V6l6-4 6 4v8M6 14v-4h4v4",panels:"M2 2.500h3.500v11H2zM6.300 2.500h3.500v11H6.300zM10.500 2.500H14v11h-3.500zM3.800 5v.1M8 5v.1M12.200 5v.1",room:"M2 2h12v12H2zM2 9h5M10 9h4M7 14v-2",openings:"M4 14V2h8v12M2 14h12M9.500 8v.500",transformers:"M4.500 5.500a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0M4.500 10.500a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0",busducts:"M2 5h9v9M2 8h6v6M2 5v3M8 14h3",plan:"M2 3h12v10H2zM4.500 6h7M4.500 10h4",view3d:"m8 1.500 6 3.200v6.600l-6 3.200-6-3.200V4.700zM2 4.700l6 3.300 6-3.300M8 8v6.500",equipment:"M2 3h12v4H2zM2 9h12v4H2zM4.500 5v.1M4.500 11v.1",feeders:"M3 2v12M3 5h6v3M3 11h8M9 8h4M11 9.500v3",cables:"M2 4h12M2 8h12M2 12h12M5.500 2.500v11",routes:"M3 13V8h10V3M1.800 13h2.400M11.500 4.500 13 3l1.500 1.500",trays:"M2 5v6h12V5M5 11V8.500M8 11V8.500M11 11V8.500",issues:"M8 2 1.800 13.500h12.400zM8 6.500v3M8 11.500v.1",rules:"M3 2h10v12H3zM5.500 5.500h5M5.500 8h5M5.500 10.500h3",exports:"M4 1.500h5.500L13 5v9.500H4zM9.500 1.500V5H13M6.500 12V9.500M8.500 12V7.500M10.500 12v-1.500",config:"M2 4h7M12 4h2M2 8h2M7 8h7M2 12h6M11 12h3M10.500 2.500v3M5.500 6.500v3M9.500 10.500v3",history:"M8 8V4.500M8 8l2.500 1.500M2.500 8a5.500 5.500 0 1 0 1.700-4L2.500 5.500M2.500 2.500v3h3"};
 const icon=k=>'<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="'+ICONS[k]+'"/></svg>';
 const cable=(label,page)=>({label,page,pane:"cableScheduling"}),own=(pane,label)=>({label,pane});
 const MENU=[
@@ -10,7 +10,8 @@ const MENU=[
  ["Drawings",[["previewTab","Plan","plan",[own("previewTab")]],["view3d","3D view","view3d",[own("view3d")]]]],
  ["Cables",[["equipment","Equipment","equipment",[cable("Equipment","Equipment Master"),cable("Equipment rows","Equipment Rows"),cable("Electrical configuration","Electrical Configuration"),cable("Drawing references","Drawing & Layout Inputs")]],["feeders","Feeders","feeders",[cable("Feeders","Feeder & Cable Generation")]],["cables","Cable schedule","cables",[cable("Cable schedule","Cable Schedule"),cable("Cable specifications","Cable Specifications")]],["routes","Routes","routes",[cable("Routes","Route Definition"),cable("Route segments","Route Segments")]],["trays","Trays","trays",[cable("Trays","Cable Tray Master"),cable("Tray allocation","Tray Allocation"),cable("Cross sections","Tray Cross Sections")]]]],
  ["Checks",[["issuesPage","Issues","issues",[own("issuesPage","Layout"),cable("Cables","Dashboard")]],["rules","Design rules","rules",[own("rules","Layout"),cable("Cables","Engineering Rules")]]]],
- ["Reports",[["exportsPage","Exports","exports",[own("exportsPage")]],["history","Change history","history",[own("history")]]]]
+ ["Reports",[["exportsPage","Exports","exports",[own("exportsPage")]],["history","Change history","history",[own("history")]]]],
+ ["Settings",[["config","Config","config",[own("configColours","Colours"),own("configDb","Database")]]]]
 ];
 const PAGE_VIEWS={instructions:[own("instructions")],...Object.fromEntries(MENU.flatMap(g=>g[1].map(p=>[p[0],p[3]])))};
 let currentPage="previewTab",currentView=0;
@@ -22,7 +23,7 @@ function showPage(key,view=0){
  $("subTabs").hidden=views.length<2;$("subTabs").innerHTML=views.length<2?"":views.map((x,i)=>'<button type="button" data-view="'+i+'" aria-current="'+(x===v)+'">'+esc(x.label)+'</button>').join("");
  $("cableScheduling").classList.toggle("tabbed",views.length>1);
  if(v.page){syncCableSchedulingFrame();sendCablePage()}
- if(key==="rules")renderRules();if(key==="previewTab"){renderPreview()}if(key==="view3d")view3d.refresh();
+ if(key==="rules")renderRules();if(key==="previewTab"){renderPreview()}if(key==="view3d")view3d.refresh();if(v.pane==="configColours")renderColors();if(v.pane==="configDb"){renderDb();if(!db.busy)refreshDb()}
  document.querySelector("main").scrollTop=0;const hash="#"+key+(currentView?"/"+currentView:"");if(location.hash!==hash)history.pushState(null,"",hash);
 }
 function sendCablePage(){const v=PAGE_VIEWS[currentPage][currentView];if(v.page)$("cableSchedulingFrame").contentWindow?.postMessage({type:"PUNEET_CAD_PAGE",page:v.page},location.origin)}
@@ -31,12 +32,12 @@ function pageFromHash(){const [k,v]=location.hash.slice(1).split("/");return PAG
 /* Undo and redo. Each step is a copy of all substations, described by comparing it with the one before. */
 const smallScreen=matchMedia("(max-width:900px)"),closeSmallMenu=()=>{document.body.classList.remove("menuopen")};
 const steps=[];let stepAt=-1,stepTimer=null,stepSilent=false,stepNote="";const MAX_STEPS=60;
-const settingLabel=k=>({categoryColors:"category colour",categoryHeights:"category height",rowFronts:"row front",projectName:"name",buildingConfig:"building configuration"})[k]||document.getElementById(k)?.closest(".field")?.querySelector("label")?.textContent.replace(/ \(mm\)$/,"")||k;
+const settingLabel=k=>({categoryColors:"category colour",itemColors:"item colour",categoryHeights:"category height",rowFronts:"row front",projectName:"name",buildingConfig:"building configuration"})[k]||document.getElementById(k)?.closest(".field")?.querySelector("label")?.textContent.replace(/ \(mm\)$/,"")||k;
 function describeStep(a,b){
  if(a.plantName!==b.plantName)return "Plant name: "+b.plantName;const d=b.data.length-a.data.length;
  if(d>0)return b.data[b.data.length-1].name+" added";if(d<0){const names=b.data.map(x=>x.name);return (a.data.find(x=>!names.includes(x.name))||a.data[a.data.length-1]).name+" deleted"}
  const out=[];
- b.data.forEach((y,i)=>{const x=a.data[i],bits=[];if(JSON.stringify(x)===JSON.stringify(y))return;if(x.name!==y.name)bits.push("name changed from "+x.name);if(y.layout){
+ b.data.forEach((y,i)=>{const x=a.data[i],bits=[];if(JSON.stringify(x)===JSON.stringify(y))return;if(x.name!==y.name)bits.push("name changed from "+x.name);if((x.department||"")!==(y.department||""))bits.push("department "+(y.department||"cleared"));if(y.layout){
    const xl=x.layout||{state:{},settings:y.layout.settings};
    [["panels","panel"],["openings","door or window"],["transformers","transformer"],["buses","bus duct"],["wallExits","cable exit"]].forEach(([k,one])=>{
     const p=xl.state[k]||[],q=y.layout.state[k]||[];if(JSON.stringify(p)===JSON.stringify(q))return;
@@ -97,7 +98,7 @@ function labelFields(){
  document.querySelectorAll(".field").forEach(f=>{const l=f.querySelector("label"),e=f.querySelector("input,select");if(l&&e?.id&&!l.htmlFor)l.htmlFor=e.id});
 }
 function initShell(){
- initTables();initSheets();
+ initTables();initSheets();initConfig();
  $("nav").innerHTML=MENU.map(([name,items])=>'<h2>'+name+'</h2>'+items.map(([k,label,ic])=>'<button type="button" class="side-btn" data-side-tab="'+k+'" title="'+esc(label)+'">'+icon(ic)+'<span class="side-label">'+esc(label)+'</span>'+(k==="issuesPage"?'<span class="n" hidden></span>':"")+'</button>').join("")).join("");
  $("nav").addEventListener("click",e=>{const b=e.target.closest("[data-side-tab]");if(b){closeSmallMenu();showPage(b.dataset.sideTab)}});document.addEventListener("pointerdown",e=>{if(!e.target.closest("#sidebar"))closeSmallMenu()});$("help").onclick=()=>showPage("instructions");
  $("subTabs").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)showPage(currentPage,Number(b.dataset.view))});
@@ -115,7 +116,7 @@ function initShell(){
  const save=saveSubstations,stats=updateStats,sw=switchSubstation;
  saveSubstations=()=>{save();showSaved();if(!PUBLISHED_VIEW&&steps.length&&!stepTimer)stepTimer=setTimeout(recordStep,0)};
  switchSubstation=i=>{if(stepTimer)recordStep();openedIssues.clear();fixTargets=[];sw(i);stepSilent=true;recordStep()};
- updateStats=(...a)=>{stats(...a);labelFields();decorateTables();paintSheets();trackIssues();renderOverview()};
+ updateStats=(...a)=>{stats(...a);labelFields();decorateTables();paintSheets();trackIssues();renderOverview();renderColors();renderDb()};
 }
 function startShell(){
  window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="PUNEET_CAD_OPEN")return;for(const k in PAGE_VIEWS){const i=PAGE_VIEWS[k].findIndex(v=>v.page===e.data.page);if(i>=0)return showPage(k,i)}});

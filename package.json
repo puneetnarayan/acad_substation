@@ -1,0 +1,8 @@
+{
+ "name": "puneet-cad",
+ "private": true,
+ "description": "Puneet_CAD substation layout app. The app itself has no build step; the packages are only for api/db.js.",
+ "dependencies": {
+  "@neondatabase/serverless": "1.2.2"
+ }
+}

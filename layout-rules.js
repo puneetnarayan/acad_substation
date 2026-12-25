@@ -148,6 +148,8 @@
   const feed=feeders(s,geom,transformers,buses),ext=extent(s,feed),ahu=ahuBox(s);
   const PC=root.PanelColors,colors=PC.assign(geom.placements.map(p=>p.type),s.categoryColors),layerCol=PC.layerColors(colors);
   const base={WALL:7,CUTOUT:30,TEXT:7,DIMENSION:7,OPENING:4,BUSDuct:6,AHU:3,TRANSFORMER:5,TRANSFORMER_CELL:8};
+  // A colour chosen on the Config page replaces the usual AutoCAD colour of the layer.
+  const own=PC.parseMap(s.itemColors);[["WALL","outline"],["CUTOUT","cutout"],["OPENING","door"],["BUSDuct","txduct"],["AHU","ahu"],["TRANSFORMER","transformer"],["TRANSFORMER_CELL","cell"]].forEach(([l,k])=>{if(PC.isHex(own[k]))base[l]=PC.near(own[k])});
   const pair=(c,v)=>c+"\n"+v+"\n";
   const line=(x1,y1,x2,y2,l)=>pair(0,"LINE")+pair(8,l)+pair(10,x1)+pair(20,y1)+pair(30,0)+pair(11,x2)+pair(21,y2)+pair(31,0);
   const rect=(x,y,w,h,l)=>line(x,y,x+w,y,l)+line(x+w,y,x+w,y+h,l)+line(x+w,y+h,x,y+h,l)+line(x,y+h,x,y,l);
