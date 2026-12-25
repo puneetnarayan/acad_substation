@@ -23,6 +23,19 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - **Export A3 Landscape PDF** downloads a vector PDF directly; it does not require a print dialog. The page uses A3 landscape dimensions (420 × 297 mm) and includes the room plan, panel labels, dimensions, AHU reservation, openings, bus ducts and a compact panel schedule.
 - The preview and PDF use the current layout model and refresh when layout inputs change. The PDF is vector-based (not a screenshot), so its linework stays sharp when magnified. It remains a review output, not a substitute for checking the generated DXF/DWG in AutoCAD.
 
+## 3D view, colours and height checks
+- The **3D view** tab shows the active ECR from the same data as the plan: Floor 1, Floor 3 or the whole building.
+- Navigation follows online maps: drag to move, scroll to zoom at the cursor, right-drag or Ctrl + drag to rotate and tilt. On touch, one finger moves and two fingers zoom and rotate.
+- Panel, gap, aisle and room dimensions appear as you zoom in. Click a panel or a measurement to edit it, then **Save**.
+- In the input tabs, **Edit** starts an editing session (clicking a field also does). **Cancel** restores the values from its start. GitHub auto-publishing waits for **Save**.
+- **Gap after** is the gap following that panel. The category and long-panel rules set the minimum.
+- **Floor** in the panel schedule (1 or 3) decides which floor a panel is on. Each floor is laid out separately, and the plan, 3D, PDF and DXF follow it. Openings and bus ducts have no floor input and belong to Floor 1.
+- **Row** in the panel schedule is blank for automatic placement. A typed row keeps the panel there, and the automatic panels leave room for it. **Order** decides the position within the row.
+- Colours, category heights, building heights and the front direction of each row are set in the 3D view tab and saved with the project JSON and Excel template.
+- The checks cover panels, bus ducts, openings and AHU against the ceiling, and bus ducts against panels and each other. Panel heights include the base frame and top bus chamber.
+- Starting values: cellar 5,000 mm clear (project input). Panel floor 4,500 mm, slab 200 mm, window sill 900 mm and AHU 2,500 mm are assumptions to be confirmed.
+- `layout-rules.js` (placement and DXF) and `panel-colors.js` are shared by the app and `scripts/generate-layout.mjs`. `layout-3d.js` holds the 3D view and height checks. The 3D library (three.js) loads from jsDelivr when the tab is first opened.
+
 ## Master drawing rule
 The ACAD layout is the physical-layout master. Cable route definition and cable scheduling must reference reviewed panel coordinates, room geometry, openings, cut-outs and busducts from this layout. Do not infer routes from sample data or treat the illustrative committed DXF as an approved project drawing. The cable app must keep unresolved geometry/route inputs flagged until they are supplied and reviewed.
 
