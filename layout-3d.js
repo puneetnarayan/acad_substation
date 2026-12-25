@@ -55,10 +55,12 @@
     show.floor (1 or 3) is the floor drawn at level 0; show.all draws the whole building instead. */
  function create(box,note,getModel,onEdit){
   const wrap=document.createElement("div"),tags=document.createElement("div");wrap.className="wrap3d";tags.className="tags3d";wrap.append(tags);box.prepend(wrap);const tip=document.createElement("div");tip.className="tip3d";tip.hidden=true;box.append(tip);
-  let items=[],pool=new Map(),selKey="",hover=null,sc,cam,ctl,ren,world,pick=[],walls=[],sel=null,raf=0,M=null,dirty=true,busy=false,started=false,T;
+  let items=[],pool=new Map(),selKey="",hover=null,sc,cam,ctl,ren,world,pick=[],sel=null,raf=0,M=null,dirty=true,busy=false,started=false,T;
   const mat=(c,o=1)=>new T.MeshLambertMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o===1});
   // Plan x,y (origin south-west) and elevation z in metres; three.js has y up and north = -z.
   const cube=(x,y,z,w,d,h,m,par=world)=>{const b=new T.Mesh(new T.BoxGeometry(Math.max(w,.001),Math.max(h,.001),Math.max(d,.001)),m);b.position.set(x+w/2,z+h/2,-(y+d/2));par.add(b);return b};
+  /* Walls: see-through on every side, with their edges drawn. */
+  const wallMat=()=>mat("#e9e4d8",.15),rimOf=(L,W,z,h)=>lines(boxEdges(0,0,L,W,z,z+h),"#59666f",.8);
   /* Base, plinths and floor slabs: see-through light grey, the same from above and below, so without shading. */
   const clear=(o=.3)=>new T.MeshBasicMaterial({color:"#dfe4e8",transparent:true,opacity:o,depthWrite:false});
   const lines=(pts,c,o=1)=>{if(!pts.length)return;const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pts,3));world.add(new T.LineSegments(g,new T.LineBasicMaterial({color:c,transparent:o<1,opacity:o})))};
@@ -67,25 +69,28 @@
   function build(){
    M=getModel();const {s,placements,openings,buses,feed,colors,geom,bad,show}=M,m=v=>(+v||0)/1000;
    if(world){sc.remove(world);world.traverse(n=>{n.geometry?.dispose();n.material?.map?.dispose();n.material?.dispose()})}
-   world=new T.Group();sc.add(world);pick=[];walls=[];sel=hover=null;items=[];
+   world=new T.Group();sc.add(world);pick=[];sel=hover=null;items=[];
    const L=m(s.roomX),W=m(s.roomY),H=m(s.roomClear),C=m(s.cellarClear),t=Math.max(.02,m(s.slabThickness)),wt=Math.max(.02,m(s.wallThickness)),cw=m(geom.cutW);
    const base=show.all?1:show.floor,g3=s.floorLevels!=="G + 1",f2=H+t,f3=f2+C+t,rf=g3?f3+H+t:H+t;
    const cuts=geom.cutouts.map(m).filter(y=>y<W&&cw>0);
    const ground=-t-C-(base===3?H+t+C+t:0),shown=show.tx?feed.filter(f=>show.all?g3||f.floor===1:base===1||f.floor===3):[],far=LayoutRules.extent(s,shown);
    M.dim={L,W,H,C,t,cw,low:shown.length?ground:show.cellar?-t-C:0,ext:{N:m(far.N),S:m(far.S),E:m(far.E),W:m(far.W)}};
-   const slab=(z,mt,open)=>{if(!open)return cube(0,0,z-t,L,W,t,mt);let y=0;cuts.forEach(c=>{if(c>y)cube(0,y,z-t,L,c-y,t,mt);y=Math.max(y,Math.min(W,c+cw))});if(y<W)cube(0,y,z-t,L,W-y,t,mt)};
-   const wall=(side,z,h,ops,mt)=>{const g=new T.Group();g.userData.side=side;world.add(g);walls.push(g);const len=side==="N"||side==="S"?L:W;
+   const slab=(z,mt,open)=>{if(!open)return cube(0,0,z-t,L,W,t,mt);let y=0;cuts.forEach(c=>{if(c>y)cube(0,y,z-t,L,c-y,t,mt);y=Math.max(y,Math.min(W,c+cw))});if(y<W)cube(0,y,z-t,L,W-y,t,mt);
+    // The cutouts: a tinted strip with a frame at the edge of the slab, in the colours of the plan.
+    const tint=new T.MeshBasicMaterial({color:"#efb26a",transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide}),rim=new T.MeshBasicMaterial({color:"#c2701c"}),e=.05;
+    cuts.forEach((c,i)=>{const d=Math.min(cw,W-c);cube(0,c,z-t/2,L,d,.004,tint);[[0,c,L,e],[0,c+d-e,L,e],[0,c,e,d],[L-e,c,e,d]].forEach(q=>cube(q[0],q[1],z-t,q[2],q[3],t+.01,rim));label("Cutout "+(i+1),.3,c+d/2,z+.1,"#8a4b0c")})};
+   const wall=(side,z,h,ops,mt)=>{const g=new T.Group();world.add(g);const len=side==="N"||side==="S"?L:W;
     const seg=(a,b,z0,z1,mm=mt)=>{if(b-a<.005||z1-z0<.005)return;if(side==="S")cube(a,-wt,z+z0,b-a,wt,z1-z0,mm,g);if(side==="N")cube(a,W,z+z0,b-a,wt,z1-z0,mm,g);if(side==="W")cube(-wt,a,z+z0,wt,b-a,z1-z0,mm,g);if(side==="E")cube(L,a,z+z0,wt,b-a,z1-z0,mm,g)};
     // Split the wall at every opening edge, then fill what is left above, below and between the openings.
     const qs=ops.map(o=>{const z0=Math.max(0,Math.min(h,o.hole?m(o.bottom):isWindow(o)?m(s.sillHeight):0));return {a:Math.max(0,m(o.position)),b:Math.min(len,m(o.position)+m(o.width)),z0,z1:Math.min(h,o.hole?m(o.bottom)+m(o.height):z0+m(o.height)),o}}).filter(q=>q.b>q.a&&q.z1>q.z0);
     const xs=[...new Set([0,len,...qs.flatMap(q=>[q.a,q.b])])].sort((a,b)=>a-b);
     xs.slice(1).forEach((b,i)=>{const a=xs[i];let up=0;qs.filter(q=>q.a<b&&q.b>a).sort((q,r)=>q.z0-r.z0).forEach(q=>{seg(a,b,up,q.z0);up=Math.max(up,q.z1)});seg(a,b,up,h)});
-    qs.filter(q=>!q.o.hole).forEach(q=>{const n0=g.children.length;seg(q.a,q.b,q.z0,q.z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)})})};
+    qs.filter(q=>!q.o.hole).forEach(q=>{const n0=g.children.length;seg(q.a,q.b,q.z0,q.z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.5));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)})})};
    const conc=clear(.4),side={S:"South",N:"North",E:"East",W:"West"};
    slab(0,conc,true);
-   if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,clear());if(show.walls)for(const k in side)wall(k,-t-C,C,[],mat("#d9d3c7"));label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
+   if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,clear());if(show.walls)for(const k in side)wall(k,-t-C,C,[],wallMat());if(show.walls)rimOf(L,W,-t-C,C);label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
    const holes=(floor,k)=>feed.filter(f=>f.opening&&f.floor===floor&&f.side===side[k]).map(f=>({...f.opening,hole:true}));
-   if(show.walls){const wm=mat("#f3f1ec");for(const k in side)wall(k,0,H,[...(base===1?openings.filter(o=>o.wall===side[k]):[]),...holes(base,k)],wm)}
+   if(show.walls){const wm=wallMat();rimOf(L,W,0,H);if(show.all&&g3){rimOf(L,W,f3,H);for(const k in side){wall(k,f2,C,[],wm);wall(k,f3,H,holes(3,k),wm)}}for(const k in side)wall(k,0,H,[...(base===1?openings.filter(o=>o.wall===side[k]):[]),...holes(base,k)],wm)}
    const trim=show.cellar?boxEdges(-1,-1,L+2,W+2,-t-C-.15,-t-C):[],edge=[],badEdge=[],door=[],runs=[];
    placements.filter(p=>show.all?p.floor===1||g3:p.floor===base).forEach(p=>{const z0=p.floor===base?0:f3,x=m(p.x),y=m(p.y),w=m(p.w),d=m(p.d),z=m(p.h),b=cube(x+.006,y,z0,w-.012,d,z,mat(colors.get(p.type)||"#8fa3b0"));
     b.userData.edit=["panel",p.id];pick.push(b);
@@ -210,7 +215,6 @@
   }
   const draw=()=>{if(raf||!ren)return;raf=requestAnimationFrame(()=>{raf=0;const w=box.clientWidth,h=box.clientHeight;if(!w||!h||!M)return;
    if(ren.domElement.clientWidth!==w||ren.domElement.clientHeight!==h){ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
-   const c=cam.position,{L,W}=M.dim;walls.forEach(g=>{const s=g.userData.side;g.visible=!(s==="S"&&c.z>0||s==="N"&&c.z<-W||s==="W"&&c.x<0||s==="E"&&c.x>L)});
    ren.render(sc,cam);placeTags(w,h);onTurn?.(angles())})};
   function view(name){
    cancelAnimationFrame(glide);
