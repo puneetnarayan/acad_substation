@@ -28,7 +28,7 @@ const SHOTS={
  "table-sort":async t=>{await t.tab("panels");const h=t.p.locator("#panelTable th",{hasText:"Width"});await h.click();await h.click();await t.mark("#panelTable th[aria-sort=descending]")},
  "bulk-edit":async t=>{await t.tab("panels");await t.p.fill("#panelTableTools [data-f=q]","pmcc");await t.p.check("#panelTable .pickall");await t.p.selectOption("#panelTableTools [data-bulk=field]","height");await t.p.fill("#panelTableTools [data-bulk=slot] input","2100");await t.mark("#panelTable .pickall","#panelTableTools .bulk")},
  "table-excel":async t=>{await t.tab("panels");await t.p.click('[data-i="2"][data-k="width"]');await t.p.click('[data-i="6"][data-k="height"]',{modifiers:["Shift"]});await t.mark(".fillh")},
- "table-newrow":async t=>{await t.tab("panels");await t.p.fill("#panelTableQuick","33KV-20, 33 kV Switchboard, 33 kV feeder 20, 600 x 2000 x 3200");await t.mark("#panelTableSeveral","#panels .quick","#panelTable tfoot tr")},
+ "table-newrow":async t=>{await t.tab("panels");await t.p.fill("#panelTableQuick","33KV-20, 33 kV Switchboard, 33 kV feeder 20, 600 x 2000 x 3200");await t.mark("#panelTableSeveral","#panels .quick","#panelTable tfoot td")},
  "table-keys":async t=>{await t.tab("panels");await t.p.click('[data-i="2"][data-k="width"]');await t.p.keyboard.press("Tab");await t.mark('[data-i="2"][data-k="depth"]')},
  "panel-row":async t=>{await t.tab("panels");await t.p.fill('[data-i="1"][data-k="fixedRow"]',"3");await t.mark(...["floor","fixedRow","fixedX","order"].map(k=>'[data-i="1"][data-k="'+k+'"]'))},
  tags:page("panels","#regeneratePanelTags"),
