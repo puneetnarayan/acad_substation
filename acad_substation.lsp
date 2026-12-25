@@ -1,52 +1,107 @@
-;;; ACAD_SUBSTATION starter generator
-;;; Load with APPLOAD; run ACAD_SUBSTATION and select panels CSV.
-;;; CSV fields: Panel_ID,Panel_Type,Service,Lineup_Order,Width_mm,Depth_mm,Height_mm,Gap_After_mm,Front_Access_mm,Rear_Access_mm,Draw
-;;; Prototype only: panel footprints and labels; room/openings/dimensions/bus ducts are not implemented yet.
-(vl-load-com)
-(defun acs:split (s d / p out)
-  (while (setq p (vl-string-search d s))
-    (setq out (cons (substr s 1 p) out)
-          s (substr s (+ p 2))))
-  (reverse (cons s out)))
-(defun acs:num (s def) (if (and s (/= s "") (distof s 2)) (distof s 2) def))
-(defun c:ACAD_SUBSTATION (/ path fh line a id w dep gap x y p1 p2 txt count)
-  (setq path (getfiled "Select panels CSV" "" "csv" 0))
-  (if path
-    (progn
-      (setq x (getreal "\nLineup start X in mm <1500>: "))
-      (if (null x) (setq x 1500.0))
-      (setq y (getreal "\nLineup start Y in mm <5000>: "))
-      (if (null y) (setq y 5000.0))
-      (setq gap (getreal "\nDefault gap in mm <10>: "))
-      (if (null gap) (setq gap 10.0))
-      (setq count 0 fh (open path "r"))
-      (if fh
-        (progn
-          (read-line fh) ; skip header
-          (while (setq line (read-line fh))
-            (setq a (acs:split line ","))
-            (if (>= (length a) 7)
-              (progn
-                (setq id (nth 0 a)
-                      w (acs:num (nth 4 a) 800.0)
-                      dep (acs:num (nth 5 a) 1200.0))
-                (if (and (> w 0) (> dep 0) (/= (strcase (nth 10 a)) "NO"))
-                  (progn
-                    (setq p1 (list x y 0.0)
-                          p2 (list (+ x w) (+ y dep) 0.0))
-                    (command "_.RECTANG" p1 p2)
-                    (setq txt (list (+ x (/ w 2.0)) (+ y (/ dep 2.0)) 0.0))
-                    (command "_.TEXT" "_J" "_MC" txt 150 0 id)
-                    (setq x (+ x w (acs:num (nth 7 a) gap))
-                          count (1+ count)))))))
-          (close fh)
-          (princ (strcat "\nCreated " (itoa count) " panel footprints."))
-        )
-        (princ "\nCould not open CSV file.")
-      )
-    )
-  )
-  (princ)
-)
-(princ "\nACAD_SUBSTATION loaded. Run ACAD_SUBSTATION to start.")
+;;; ACAD_SUBSTATION layout generator. Units: millimetres.
+;;; Load with APPLOAD, run ACAD_SUBSTATION, then select the panels CSV exported by the app.
+;;; Draws the room, cutouts and panels of each floor. Panels go to the X_mm / Y_mm positions
+;;; calculated by the app, on one layer per panel type. Floor 3 is drawn above floor 1.
+;;; Doors, bus ducts, wall openings, AHU and transformers are in the app's DXF export only.
+(defun acs:num (s d) (if (and s (/= s "") (distof s 2)) (distof s 2) d))
+
+;; Split one CSV line. Commas inside quotes are kept; a doubled quote is one quote.
+(defun acs:split (s / i n ch cur quoted out)
+  (setq i 1 n (strlen s) cur "" quoted nil out nil)
+  (while (<= i n)
+    (setq ch (substr s i 1))
+    (cond
+      ((and (= ch "\"") quoted (= (substr s (+ i 1) 1) "\""))
+       (setq cur (strcat cur "\"") i (+ i 1)))
+      ((= ch "\"") (setq quoted (not quoted)))
+      ((and (= ch ",") (not quoted)) (setq out (cons cur out) cur ""))
+      ((= ch "\r") nil)
+      (t (setq cur (strcat cur ch))))
+    (setq i (+ i 1)))
+  (reverse (cons cur out)))
+
+;; Value of the named column, or nil.
+(defun acs:field (name head row / v)
+  (setq v nil)
+  (while (and head row)
+    (if (= (strcase (car head)) (strcase name)) (setq v (car row) head nil))
+    (setq head (cdr head) row (cdr row)))
+  v)
+
+;; Layer name without the characters that AutoCAD does not allow.
+(defun acs:layer (s / i ch out)
+  (setq i 1 out "")
+  (while (<= i (strlen s))
+    (setq ch (substr s i 1)
+          out (strcat out (if (wcmatch ch "[A-Za-z0-9_-]") ch "_"))
+          i (+ i 1)))
+  (strcat "PANEL_" (strcase out)))
+
+(defun acs:line (x1 y1 x2 y2 lay)
+  (entmake (list (cons 0 "LINE") (cons 8 lay) (list 10 x1 y1 0.0) (list 11 x2 y2 0.0))))
+(defun acs:rect (x y w h lay)
+  (acs:line x y (+ x w) y lay)
+  (acs:line (+ x w) y (+ x w) (+ y h) lay)
+  (acs:line (+ x w) (+ y h) x (+ y h) lay)
+  (acs:line x (+ y h) x y lay))
+(defun acs:text (x y h s lay)
+  (entmake (list (cons 0 "TEXT") (cons 8 lay) (list 10 x y 0.0) (cons 40 h) (cons 1 s))))
+
+(defun acs:ask (msg def / v)
+  (setq v (getreal (strcat "\n" msg " <" (rtos def 2 0) ">: ")))
+  (if v v def))
+
+(defun acs:floor (n oy roomX roomY rows cutN cutW / i y lane)
+  (acs:rect 0.0 oy roomX roomY "WALL")
+  (acs:text 0.0 (+ oy roomY 600.0) 250.0 (strcat "SUBSTATION PLAN - FLOOR " (itoa n)) "TEXT")
+  (setq i 0 lane (/ (- roomY 2000.0 (* cutN cutW)) (float rows)))
+  (while (< i cutN)
+    (setq y (+ oy 2000.0 (* i (+ lane cutW))))
+    (acs:rect 0.0 y roomX cutW "CUTOUT")
+    (acs:text (- roomX 6000.0) (+ y (/ cutW 2.0)) 180.0 (strcat "CUTOUT " (itoa (+ i 1))) "CUTOUT")
+    (setq i (+ i 1))))
+
+(defun c:ACAD_SUBSTATION (/ path fh head line row id typ x y w d flr oy lay
+                            roomX roomY rows cutN cutW n1 n3 skipped)
+  (setq path (getfiled "Select the panels CSV exported by the app" "" "csv" 0))
+  (cond
+    ((null path) (princ "\nNo file selected."))
+    ((null (setq fh (open path "r"))) (princ "\nCould not open the CSV file."))
+    (t
+     (setq line (read-line fh) head (if line (acs:split line) nil))
+     (if (or (null (acs:field "X_mm" head head)) (null (acs:field "Y_mm" head head)))
+       (progn
+         (close fh)
+         (princ "\nThis CSV has no X_mm and Y_mm columns. Export it again from the current app."))
+       (progn
+         (setq roomX (acs:ask "Room length X in mm" 75000.0)
+               roomY (acs:ask "Room depth Y in mm" 25000.0)
+               rows  (fix (acs:ask "Panel rows" 4.0))
+               cutN  (fix (acs:ask "Number of cutouts" 4.0))
+               cutW  (acs:ask "Cutout width in mm" 2000.0)
+               rows  (if (< rows 1) 1 rows)
+               n1 0 n3 0 skipped 0)
+         (acs:floor 1 0.0 roomX roomY rows cutN cutW)
+         (while (setq line (read-line fh))
+           (setq row (acs:split line)
+                 id  (acs:field "Panel_ID" head row)
+                 typ (acs:field "Panel_Type" head row)
+                 x   (acs:num (acs:field "X_mm" head row) nil)
+                 y   (acs:num (acs:field "Y_mm" head row) nil)
+                 w   (acs:num (acs:field "Width_mm" head row) 0.0)
+                 d   (acs:num (acs:field "Depth_mm" head row) 0.0)
+                 flr (fix (acs:num (acs:field "Floor" head row) 1.0)))
+           (cond
+             ((and x y (> w 0.0) (> d 0.0))
+              (if (and (= flr 3) (= n3 0)) (acs:floor 3 (+ roomY 5000.0) roomX roomY rows cutN cutW))
+              (if (= flr 3) (setq n3 (+ n3 1) oy (+ roomY 5000.0)) (setq n1 (+ n1 1) oy 0.0))
+              (setq lay (acs:layer (if typ typ "OTHER")))
+              (acs:rect x (+ y oy) w d lay)
+              (acs:text (+ x 50.0) (+ y oy (/ d 2.0)) (max 80.0 (min 150.0 (/ w 6.0))) id lay))
+             ((/= line "") (setq skipped (+ skipped 1)))))
+         (close fh)
+         (princ (strcat "\nPanels drawn: floor 1: " (itoa n1) ", floor 3: " (itoa n3)
+                        ". Not drawn: " (itoa skipped) ". Check the geometry before use."))))))
+  (princ))
+(princ "\nLoaded. Run ACAD_SUBSTATION.")
 (princ)

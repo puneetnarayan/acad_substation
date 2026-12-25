@@ -3,16 +3,12 @@
 (function(root){
  const fmt=v=>Math.round(Number(v)||0).toLocaleString("en-US"),EPS=0.5;
  const isWindow=o=>/window/i.test(o.type||"");
- function ahuBox(s){
-  if(s.ahuRequired!=="Yes"||!(s.ahuX>0)||!(s.ahuY>0)||!["North-east","North-west","South-east","South-west"].includes(s.ahuLocation))return null;
-  const cl=s.ahuClearance||1000;
-  return {x:s.ahuLocation.endsWith("west")?cl:s.roomX-s.ahuX-cl,y:s.ahuLocation.startsWith("South")?cl:s.roomY-s.ahuY-cl,w:s.ahuX,d:s.ahuY};
- }
+ const ahuBox=s=>LayoutRules.ahuBox(s);
  const busBox=b=>({x:(+b.x||0)-(+b.width||0)/2,y:(+b.y||0)-(+b.depth||0)/2,w:+b.width||0,d:+b.depth||0,z0:+b.bottom||0,z1:+b.top||0});
  const over=(a,b)=>a.x<b.x+b.w-EPS&&b.x<a.x+a.w-EPS&&a.y<b.y+b.d-EPS&&b.y<a.y+a.d-EPS;
  const overZ=(a,b)=>a.z0<b.z1-EPS&&b.z0<a.z1-EPS;
  /* model: {s, placements:[{id,type,floor,x,y,w,d,h}], openings, buses}. Returns [{msg, ids}] */
- function checkHeights({s,placements,openings,buses}){
+ function checkHeights({s,placements,openings,buses,feed=[]}){
   const out=[],add=(msg,...ids)=>out.push({msg,ids}),clear=s.roomClear,gap=s.minCeilingGap||0,groups=new Map();
   placements.forEach(p=>{if(p.h+gap<=clear)return;const k=p.type+"|"+p.h;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
   groups.forEach(g=>{const p=g[0],room=clear-p.h,who=p.type+" ("+(g.length>1?g.length+" panels":p.id)+")";
@@ -25,6 +21,17 @@
    boxes.slice(i+1).forEach(c=>{if(over(b,c)&&overZ(b,c))add("Clash: "+b.id+" and "+c.id+" occupy the same space.",b.id,c.id)});
   });
   openings.forEach(o=>{const top=(isWindow(o)?s.sillHeight:0)+(+o.height||0);if(top>clear)add((o.id||"Opening")+": top at "+fmt(top)+" mm is above the "+fmt(clear)+" mm ceiling.",o.id)});
+  const ducts=feed.filter(f=>f.duct).map(f=>({f,id:f.id,boxes:f.duct.boxes.map(b=>({...b,z0:f.duct.z0,z1:f.duct.z1}))}));
+  ducts.forEach(({f,id,boxes:mine},i)=>{
+   if(f.duct.z1>clear)add(id+" bus duct: top is "+fmt(f.duct.z1-clear)+" mm above the ceiling.",id);
+   if(f.duct.z0<f.target.h)add(id+" bus duct: bottom at "+fmt(f.duct.z0)+" mm is below the top of "+f.target.id+" ("+fmt(f.target.h)+" mm).",id);
+   const hit=placements.filter(p=>p!==f.target&&p.floor===f.floor&&mine.some(b=>over(b,p)&&b.z0<p.h-EPS));
+   if(hit.length)add("Clash: "+id+" bus duct passes through "+hit[0].id+(hit.length>1?" and "+(hit.length-1)+" more panel(s)":"")+". Raise the duct above "+fmt(Math.max(...hit.map(p=>p.h)))+" mm.",id,...hit.map(p=>p.id));
+   if(f.floor===1)boxes.forEach(b=>{if(b.z1>b.z0&&mine.some(q=>over(q,b)&&overZ(q,b)))add("Clash: "+id+" bus duct and "+b.id+" occupy the same space.",id,b.id)});
+   ducts.slice(i+1).forEach(o=>{if(o.f.floor===f.floor&&mine.some(q=>o.boxes.some(b=>over(q,b)&&overZ(q,b))))add("Clash: "+id+" and "+o.id+" bus ducts occupy the same space.",id,o.id)});
+   const h=f.opening;if(h.position<0||h.position+h.width>f.len)add(id+": bus duct opening does not fit on the "+f.side+" wall.",id);
+   if(f.floor===1)openings.forEach(o=>{const z=isWindow(o)?s.sillHeight:0,q=+o.position||0;if(o.wall===f.side&&q<h.position+h.width&&h.position<q+(+o.width||0)&&z<h.bottom+h.height&&h.bottom<z+(+o.height||0))add("Clash: "+id+" bus duct opening overlaps "+o.id+" on the "+f.side+" wall.",id,o.id)});
+  });
   const a=ahuBox(s);
   if(a){
    const cellar=s.ahuLevel==="Ground"||(s.ahuLevel==="Floor 2"&&s.floorLevels!=="G + 1"),limit=cellar?s.cellarClear:/^Floor/.test(s.ahuLevel)?clear:Infinity;
@@ -32,6 +39,7 @@
    const af={"Floor 1":1,"Floor 3":3}[s.ahuLevel];
    if(af){const q={...a,z0:0,z1:s.ahuHeight};
     placements.forEach(p=>{if(p.floor===af&&over(q,p))add("Clash: AHU area and "+p.id+" overlap on Floor "+af+".","AHU",p.id)});
+    ducts.forEach(d=>{if(d.f.floor===af&&d.boxes.some(b=>over(q,b)&&overZ(q,b)))add("Clash: AHU and "+d.id+" bus duct occupy the same space.","AHU",d.id)});
     if(af===1)boxes.forEach(b=>{if(over(q,b)&&overZ(q,b))add("Clash: AHU and "+b.id+" occupy the same space.","AHU",b.id)})}
   }
   return out;
@@ -43,7 +51,7 @@
 
  /* box: positioned element for the view; note: message element inside it; onEdit(kind,id,field) is called when
     a panel, duct, opening or measurement is clicked. getModel() returns
-    the checkHeights model plus {colors:Map, geom, bad:Set of ids, show:{walls,cellar,bus,labels,dims,all,floor}}.
+    the checkHeights model plus {colors:Map, geom, bad:Set of ids, show:{walls,cellar,tx,bus,labels,dims,all,floor}}.
     show.floor (1 or 3) is the floor drawn at level 0; show.all draws the whole building instead. */
  function create(box,note,getModel,onEdit){
   const wrap=document.createElement("div"),tags=document.createElement("div");wrap.className="wrap3d";tags.className="tags3d";wrap.append(tags);box.prepend(wrap);
@@ -55,22 +63,28 @@
   const boxEdges=(x,y,w,d,z0,z1)=>{const X=x+w,a=-y,b=-(y+d);return [x,z1,a,X,z1,a,X,z1,a,X,z1,b,X,z1,b,x,z1,b,x,z1,b,x,z1,a,x,z0,a,x,z1,a,X,z0,a,X,z1,a,x,z0,b,x,z1,b,X,z0,b,X,z1,b]};
   function label(t,x,y,z,bg=""){if(M.show.labels)items.push({key:"n"+t+x+y+z,text:t,pos:new T.Vector3(x,z,-y),cls:"name",bg,pri:1})}
   function build(){
-   M=getModel();const {s,placements,openings,buses,colors,geom,bad,show}=M,m=v=>(+v||0)/1000;
+   M=getModel();const {s,placements,openings,buses,feed,colors,geom,bad,show}=M,m=v=>(+v||0)/1000;
    if(world){sc.remove(world);world.traverse(n=>{n.geometry?.dispose();n.material?.map?.dispose();n.material?.dispose()})}
    world=new T.Group();sc.add(world);pick=[];walls=[];sel=hover=null;items=[];
    const L=m(s.roomX),W=m(s.roomY),H=m(s.roomClear),C=m(s.cellarClear),t=Math.max(.02,m(s.slabThickness)),wt=Math.max(.02,m(s.wallThickness)),cw=m(geom.cutW);
    const base=show.all?1:show.floor,g3=s.floorLevels!=="G + 1",f2=H+t,f3=f2+C+t,rf=g3?f3+H+t:H+t;
    const cuts=geom.cutouts.map(m).filter(y=>y<W&&cw>0);
-   M.dim={L,W,H,C,t,cw};
+   const ground=-t-C-(base===3?H+t+C+t:0),shown=show.tx?feed.filter(f=>show.all?g3||f.floor===1:base===1||f.floor===3):[],far=LayoutRules.extent(s,shown);
+   M.dim={L,W,H,C,t,cw,low:shown.length?ground:show.cellar?-t-C:0,ext:{N:m(far.N),S:m(far.S),E:m(far.E),W:m(far.W)}};
    const slab=(z,mt,open)=>{if(!open)return cube(0,0,z-t,L,W,t,mt);let y=0;cuts.forEach(c=>{if(c>y)cube(0,y,z-t,L,c-y,t,mt);y=Math.max(y,Math.min(W,c+cw))});if(y<W)cube(0,y,z-t,L,W-y,t,mt)};
    const wall=(side,z,h,ops,mt)=>{const g=new T.Group();g.userData.side=side;world.add(g);walls.push(g);const len=side==="N"||side==="S"?L:W;
     const seg=(a,b,z0,z1,mm=mt)=>{if(b-a<.005||z1-z0<.005)return;if(side==="S")cube(a,-wt,z+z0,b-a,wt,z1-z0,mm,g);if(side==="N")cube(a,W,z+z0,b-a,wt,z1-z0,mm,g);if(side==="W")cube(-wt,a,z+z0,wt,b-a,z1-z0,mm,g);if(side==="E")cube(L,a,z+z0,wt,b-a,z1-z0,mm,g)};
-    let p=0;ops.map(o=>({a:Math.max(0,m(o.position)),b:Math.min(len,m(o.position)+m(o.width)),z0:Math.min(h,isWindow(o)?m(s.sillHeight):0),h:m(o.height),o})).sort((a,b)=>a.a-b.a).forEach(q=>{const a=Math.max(p,q.a);if(q.b<=a)return;const z1=Math.min(h,q.z0+q.h);seg(p,a,0,h);seg(a,q.b,0,q.z0);seg(a,q.b,z1,h);const n0=g.children.length;seg(a,q.b,q.z0,z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)});p=q.b});seg(p,len,0,h)};
+    // Split the wall at every opening edge, then fill what is left above, below and between the openings.
+    const qs=ops.map(o=>{const z0=Math.max(0,Math.min(h,o.hole?m(o.bottom):isWindow(o)?m(s.sillHeight):0));return {a:Math.max(0,m(o.position)),b:Math.min(len,m(o.position)+m(o.width)),z0,z1:Math.min(h,o.hole?m(o.bottom)+m(o.height):z0+m(o.height)),o}}).filter(q=>q.b>q.a&&q.z1>q.z0);
+    const xs=[...new Set([0,len,...qs.flatMap(q=>[q.a,q.b])])].sort((a,b)=>a-b);
+    xs.slice(1).forEach((b,i)=>{const a=xs[i];let up=0;qs.filter(q=>q.a<b&&q.b>a).sort((q,r)=>q.z0-r.z0).forEach(q=>{seg(a,b,up,q.z0);up=Math.max(up,q.z1)});seg(a,b,up,h)});
+    qs.filter(q=>!q.o.hole).forEach(q=>{const n0=g.children.length;seg(q.a,q.b,q.z0,q.z1,mat(bad.has(q.o.id)?"#d22b1f":isWindow(q.o)?"#8ec5e8":"#8a5a2b",.8));g.children.slice(n0).forEach(k=>{k.userData.edit=["opening",q.o.id];pick.push(k)})})};
    const conc=mat("#c9cdd0"),side={S:"South",N:"North",E:"East",W:"West"};
    slab(0,conc,true);
    if(show.cellar){cube(-1,-1,-t-C-.15,L+2,W+2,.15,mat("#9aa1a6"));if(show.walls)for(const k in side)wall(k,-t-C,C,[],mat("#d9d3c7"));label((base===3?"Floor 2":"Ground")+": cable cellar, "+fmt(s.cellarClear)+" mm clear",L/2,-1,-t-C*.55,"#41505c")}
-   if(show.walls){const wm=mat("#f3f1ec");for(const k in side)wall(k,0,H,base===1?openings.filter(o=>o.wall===side[k]):[],wm)}
-   const edge=[],badEdge=[],door=[],runs=[];
+   const holes=(floor,k)=>feed.filter(f=>f.opening&&f.floor===floor&&f.side===side[k]).map(f=>({...f.opening,hole:true}));
+   if(show.walls){const wm=mat("#f3f1ec");for(const k in side)wall(k,0,H,[...(base===1?openings.filter(o=>o.wall===side[k]):[]),...holes(base,k)],wm)}
+   const trim=[],edge=[],badEdge=[],door=[],runs=[];
    placements.filter(p=>show.all?p.floor===1||g3:p.floor===base).forEach(p=>{const z0=p.floor===base?0:f3,x=m(p.x),y=m(p.y),w=m(p.w),d=m(p.d),z=m(p.h),b=cube(x+.006,y,z0,w-.012,d,z,mat(colors.get(p.type)||"#8fa3b0"));
     b.userData.edit=["panel",p.id];pick.push(b);
     p.box={x,y,w,d,z0,z1:z0+z,f:p.frontDir==="+y"?y+d:y};
@@ -82,6 +96,19 @@
    // Raise the label of a short run that follows another short run, so that they do not cover each other.
    let lift=0;runs.forEach((r,i)=>{const q=runs[i-1];lift=q&&q.r===r.r&&q.f===r.f&&Math.abs((r.x0+r.x1)-(q.x0+q.x1))/2<L*.12?lift+1.3:0;label(r.t+(r.n>1?" × "+r.n:""),(r.x0+r.x1)/2,r.y,r.z+.5+lift)});
    if(show.bus&&base===1)buses.forEach(b=>{const q=busBox(b),h=m(q.z1-q.z0);if(h<=0||!q.w||!q.d)return;const c=cube(m(q.x),m(q.y),m(q.z0),m(q.w),m(q.d),h,mat("#5b4632"));c.userData.edit=["bus",b.id];pick.push(c);if(bad.has(b.id))badEdge.push(...boxEdges(m(q.x),m(q.y),m(q.w),m(q.d),m(q.z0),m(q.z1)));label(b.id||"Bus duct",m(b.x),m(b.y),m(q.z1)+.8,"#5b4632")});
+   shown.forEach(f=>{const id=["tx",f.id],x=m(f.x),y=m(f.y),w=m(f.pw),d=m(f.pd),h=m(f.h),red=bad.has(f.id);if(!w||!d||!h)return;
+    cube(x-.4,y-.4,ground-.12,w+.8,d+.8,.12,mat("#b4babf"));
+    const put=(...a)=>{const c=cube(...a);c.userData.edit=id;pick.push(c);return c};
+    put(x,y,ground,w,d,h,mat("#6f8f7a"));f.box={x,y,w,d,z0:ground,z1:ground+h};
+    (red?badEdge:trim).push(...boxEdges(x,y,w,d,ground,ground+h));
+    label(f.id+(f.raw.rating?" · "+f.raw.rating:""),x+w/2,y+d/2,ground+h+.5,"#3d5a47");
+    if(!f.duct||!show.all&&f.floor!==base)return;
+    const q=f.duct,z=f.floor===base?0:f3,r=m(q.w)/2,cu=mat("#c98a3a"),X=m(f.cx),Y=m(f.cy);
+    // Riser from the transformer, run at duct level, then drop to the panel.
+    if(z+m(q.z0)>ground+h)put(X-r,Y-r,ground+h,2*r,2*r,z+m(q.z0)-ground-h,cu);
+    q.boxes.forEach(b=>{const e=[m(b.x),m(b.y),m(b.w),m(b.d)];put(e[0],e[1],z+m(q.z0),e[2],e[3],m(q.h),cu);if(red)badEdge.push(...boxEdges(...e,z+m(q.z0),z+m(q.z1)))});
+    if(q.drop.z1>q.drop.z0)put(m(q.drop.x),m(q.drop.y),z+m(q.drop.z0),m(q.drop.w),m(q.drop.d),m(q.drop.z1-q.drop.z0),cu)});
+   lines(trim,"#101820",.7);
    M.dim.top=show.all?rf:H;
    const ab=ahuBox(s),cellarZ=show.cellar?-t-C:null,ahuZ=(show.all?{"Floor 1":0,"Ground":cellarZ,"Roof":rf,"Floor 2":g3?f2:null,"Floor 3":g3?f3:null}:base===3?{"Floor 3":0,"Floor 2":cellarZ}:{"Floor 1":0,"Ground":cellarZ})[s.ahuLevel];
    if(show.all){const gl=mat("#aeb9c2",.38),lv=g3?[f2,f3,rf]:[rf];
@@ -98,7 +125,7 @@
    const tag=(key,text,x,y,z,a,b,min,edit,pri,o={})=>items.push({key,text,pos:new T.Vector3(x,z,-y),seg:[new T.Vector3(a[0],a[2],-a[1]),new T.Vector3(b[0],b[2],-b[1])],min,edit,pri,cls:"dim",occ:true,...o});
    const rule=(x1,y1,z1,x2,y2,z2)=>{const h=Math.abs(x2-x1)>Math.abs(y2-y1)?[0,.3]:[.3,0];ln.push(x1,z1,-y1,x2,z2,-y2,x1-h[0],z1,-(y1-h[1]),x1+h[0],z1,-(y1+h[1]),x2-h[0],z2,-(y2-h[1]),x2+h[0],z2,-(y2+h[1]))};
    const room=(key,text,x1,y1,x2,y2)=>{rule(x1,y1,0,x2,y2,0);tag(key,text,(x1+x2)/2,(y1+y2)/2,0,[x1,y1,0],[x2,y2,0],60,["room","room",key],0,{occ:false})};
-   room("roomX","Room "+n(s.roomX),0,-1.8,L,-1.8);room("roomY","Room "+n(s.roomY),-1.8,0,-1.8,W);
+   const ds=-1.8-M.dim.ext.S,dw=-1.8-M.dim.ext.W;room("roomX","Room "+n(s.roomX),0,ds,L,ds);room("roomY","Room "+n(s.roomY),dw,0,dw,W);
    tag("roomClear","Clear height "+n(s.roomClear),0,0,H*.7,[0,0,0],[0,0,H],45,["room","room","roomClear"],1,{occ:false});
    if(M.show.cellar)tag("cellarClear","Cellar "+n(s.cellarClear),0,0,-t-C/2,[0,0,-t-C],[0,0,-t],45,["room","room","cellarClear"],1,{occ:false});
    const groups=[];
@@ -118,6 +145,12 @@
    const rows=[...new Set(seen.map(p=>p.floor))].flatMap(fl=>{const list=seen.filter(p=>p.floor===fl),z=fl===base?0:H+t+C+t,r=[...new Set(list.map(p=>p.row))].map(k=>{const g=list.filter(p=>p.row===k);return [Math.min(...g.map(p=>p.box.y)),Math.max(...g.map(p=>p.box.y+p.box.d))]}).sort((a,b)=>a[0]-b[0]);let y=0;return [...r,[W,W]].map(([a,b],i)=>{const o=[fl,i,y,a,z,i===0||i===r.length?"Wall to row ":"Aisle "];y=b;return o})});
    rows.forEach(([fl,i,a,b,z,name])=>{if(b-a<.05)return;const x=Math.min(1,L/20);rule(x,a,z,x,b,z);tag("a"+fl+"-"+i,name+n((b-a)*1000),x,(a+b)/2,z,[x,a,z],[x,b,z],34,["room","room","roomY"],2)});
    if(M.show.bus&&(base===1))M.buses.forEach(b=>{const q=busBox(b);if(q.z1<=q.z0)return;const x=m(b.x),y=m(q.y);tag("b"+b.id,"Bottom "+n(q.z0),x,y,m(q.z0),[m(q.x),y,m(q.z0)],[m(q.x+q.w),y,m(q.z0)],45,["bus",b.id,"bottom"],3)});
+   if(M.show.tx)M.feed.forEach(f=>{const b=f.box;if(!b)return;const e=k=>["tx",f.id,k],X=b.x+b.w,Y=b.y+b.d,z=b.z1,wx=f.ns;
+    tag("tw"+f.id,(wx?"W ":"D ")+n(f.pw),b.x+b.w/2,b.y,z,[b.x,b.y,z],[X,b.y,z],34,e(wx?"width":"depth"),3);
+    tag("td"+f.id,(wx?"D ":"W ")+n(f.pd),b.x,b.y+b.d/2,z,[b.x,b.y,z],[b.x,Y,z],34,e(wx?"depth":"width"),4);
+    tag("th"+f.id,"H "+n(f.h),b.x,b.y,b.z0+(z-b.z0)/2,[b.x,b.y,b.z0],[b.x,b.y,z],34,e("height"),4);
+    if(f.opening&&(f.floor===base||M.show.all)){const o=f.opening,zz=(f.floor===base?0:H+t+C+t)+m(o.bottom),a=m(o.position),c=m(o.position+o.width),at=f.side==="North"?W:f.side==="East"?L:0;
+     tag("to"+f.id,"Opening "+n(o.width)+" × "+n(o.height),f.ns?(a+c)/2:at,f.ns?at:(a+c)/2,zz,f.ns?[a,at,zz]:[at,a,zz],f.ns?[c,at,zz]:[at,c,zz],26,e("ductWidth"),2)}});
    lines(ln,"#14202b",.8);
   }
   // Text tags are HTML so that they stay sharp and can be clicked. Higher-priority tags win where they would overlap.
@@ -158,7 +191,7 @@
    const c=cam.position,{L,W}=M.dim;walls.forEach(g=>{const s=g.userData.side;g.visible=!(s==="S"&&c.z>0||s==="N"&&c.z<-W||s==="W"&&c.x<0||s==="E"&&c.x>L)});
    ren.render(sc,cam);placeTags(w,h)})};
   function view(name){
-   if(!M||!ren)return;const {L,W,H,C,t,top}=M.dim,low=M.show.cellar?-t-C:0;
+   if(!M||!ren)return;const {L,W,H,C,t,top}=M.dim,low=M.dim.low,ext=M.dim.ext;
    cam.aspect=box.clientWidth/Math.max(1,box.clientHeight);cam.updateProjectionMatrix();
    const row=r=>M.placements.filter(p=>p.row===r&&p.floor===(M.show.all?1:M.show.floor)),r1=row(1),r2=row(2);
    const look=(p,q)=>{cam.position.set(...p);ctl.target.set(...q);ctl.update();draw()};
@@ -166,8 +199,8 @@
    if(name==="aisle"&&r1.length){const a=Math.max(...r1.map(p=>p.y+p.d))/1000,b=r2.length?Math.min(...r2.map(p=>p.y))/1000:Math.min(W,a+3.75),y=(a+b)/2;return look([.8,1.7,-y],[Math.min(L,30),1.3,-y])}
    if(name==="cellar"&&M.show.cellar)return look([-6,-t-C*.35,14],[L*.32,-t-C*.35,-W/3]);
    // Fit the whole model from a fixed direction.
-   const dir=new T.Vector3(...({top:[0,1,.0001],front:[0,.1,1]}[name]||[-.62,.62,.72])).normalize(),mid=new T.Vector3(L/2,(top+low)/2,-W/2),pts=[];
-   for(const x of[-1,L+1])for(const y of[low,top])for(const z of[1,-W-1])pts.push(new T.Vector3(x,y,z));
+   const dir=new T.Vector3(...({top:[0,1,.0001],front:[0,.1,1]}[name]||[-.62,.62,.72])).normalize(),mid=new T.Vector3((L+ext.E-ext.W)/2,(top+low)/2,-(W+ext.N-ext.S)/2),pts=[];
+   for(const x of[-1-ext.W,L+1+ext.E])for(const y of[low,top])for(const z of[1+ext.S,-W-1-ext.N])pts.push(new T.Vector3(x,y,z));
    let a=2,b=2000;for(let pass=0;pass<3;pass++){a=2;b=2000;for(let i=0;i<30;i++){const d=(a+b)/2;cam.position.copy(mid).addScaledVector(dir,d);cam.lookAt(mid);cam.updateMatrixWorld();const ok=pts.every(p=>{const v=p.clone().applyMatrix4(cam.matrixWorldInverse);if(v.z>-.5)return false;v.applyMatrix4(cam.projectionMatrix);return Math.abs(v.x)<.94&&Math.abs(v.y)<.9});ok?b=d:a=d}
     // Recentre on the projected model, then fit again.
     if(pass<2){const q=pts.map(p=>p.clone().project(cam)),c=k=>(Math.min(...q.map(v=>v[k]))+Math.max(...q.map(v=>v[k])))/2,hh=Math.tan(cam.fov*Math.PI/360)*b,e=cam.matrixWorld.elements;mid.addScaledVector(new T.Vector3(e[0],e[1],e[2]),c("x")*hh*cam.aspect).addScaledVector(new T.Vector3(e[4],e[5],e[6]),c("y")*hh)}}
