@@ -44,8 +44,9 @@
  }
  const num=(v,d=0)=>v===""||v==null||!Number.isFinite(Number(v))?d:Number(v);
  /* Transformers stand outside the building; each may feed one panel through an overhead bus duct.
-    list: {id,rating,side,position,distance,width,depth,height,feeds,ductWidth,ductHeight,ductBottom}. position is the centre
+    list: {id,rating,side,position,distance,width,depth,height,feeds,ductWidth,ductHeight,ductBottom,ductEnd}. position is the centre
     along the wall (from the west or south end); blank lines the transformer up with the panel it feeds, next to its neighbours.
+    ductEnd is where the duct meets the panel, from the panel's west edge; blank shares the panel width equally between its ducts.
     Returns plan rectangles, the duct (outline, boxes, drop to the panel) and the wall opening the duct needs. */
  function feeders(s,geom,list){
   const L=s.roomX,W=s.roomY,clear=Math.max(0,num(s.ductOpeningClear,100)),apart=Math.max(0,num(s.transformerGap,2000)),sides={};
@@ -60,6 +61,12 @@
    if(o.auto){const h=o.w/2,free=v=>placed.every(q=>v+h+apart<=q.a+.5||v-h-apart>=q.b-.5),all=[o.want,...placed.flatMap(q=>[q.a-apart-h,q.b+apart+h])].filter(free),fit=all.filter(v=>v-h>=-.5&&v+h<=o.len+.5);
     c=(fit.length?fit:all).reduce((a,b)=>Math.abs(b-o.want)<Math.abs(a-o.want)?b:a)}
    o.c=c;placed.push({a:c-o.w/2,b:c+o.w/2});
+  });
+  const byPanel=new Map();out.filter(o=>o.target).forEach(o=>byPanel.set(o.target,[...(byPanel.get(o.target)||[]),o]));
+  byPanel.forEach((list,p)=>{
+   const slots=list.map((_,i)=>(i+.5)/list.length*p.w),set=(o,v)=>o.mid[0]=p.x+v,near=v=>slots.reduce((b,q,i)=>Math.abs(q-v)<Math.abs(slots[b]-v)?i:b,0),key=o=>o.ns?o.c:o.side==="West"?-1e9:1e9;
+   list.filter(o=>num(o.raw.ductEnd,null)!==null).forEach(o=>{const v=Math.max(0,Math.min(p.w,num(o.raw.ductEnd)));slots.splice(near(v),1);set(o,v)});
+   list.filter(o=>num(o.raw.ductEnd,null)===null).sort((a,b)=>key(a)-key(b)).forEach((o,i)=>set(o,slots[i]));
   });
   out.forEach(o=>{
    const {side,ns,c,w,d,off,target,mid,raw:t}=o,near=side==="South"?-off-d/2:side==="North"?W+off+d/2:side==="West"?-off-d/2:L+off+d/2;
@@ -86,7 +93,7 @@
   const on=panels.filter(p=>String(p.draw??"Yes").toLowerCase()!=="no"),lv=on.filter(p=>isFed(String(p.type||""))),mv=on.filter(p=>/6\.6\s*kV/i.test(p.type||"")&&!/coupler|vfd|transformer/i.test(p.type)),inc=mv.filter(p=>/incomer/i.test(p.type));
   return [...lv.map(p=>[p,"PMCC / PCC transformer"]),...(inc.length?inc:mv.slice(0,1)).map(p=>[p,"6.6 kV transformer"])].map(([p,rating],i)=>newTransformer(i+1,p.id,rating));
  }
- const newTransformer=(n,feeds="",rating="Transformer")=>({id:"TR-"+String(n).padStart(2,"0"),rating,side:"South",position:"",distance:3000,width:4000,depth:3000,height:3500,feeds,ductWidth:800,ductHeight:600,ductBottom:3500});
+ const newTransformer=(n,feeds="",rating="Transformer")=>({id:"TR-"+String(n).padStart(2,"0"),rating,side:"South",position:"",distance:3000,width:4000,depth:3000,height:3500,feeds,ductWidth:800,ductHeight:600,ductBottom:3500,ductEnd:""});
  /* Plan DXF (AutoCAD R12 ASCII). Floor 3, when it has panels, is drawn above floor 1 at the Y offset below. */
  function buildDxf(s,geom,{openings=[],buses=[],transformers=[]}={}){
   const feed=feeders(s,geom,transformers),ext=extent(s,feed),ahu=ahuBox(s);
