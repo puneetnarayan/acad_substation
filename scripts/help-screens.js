@@ -24,6 +24,7 @@ const SHOTS={
  "issue-blink":async t=>{await t.p.evaluate(()=>{state.transformers[5].ductBend=3000;delete state.txPlaceholder;persist();openIssue(currentLayoutIssues.findIndex(m=>/runs along/.test(m)))});await t.mark("#fixBar",".fixme")},
  sample:menu("import","#sample","#reset"),
  "panel-edit":async t=>{await t.tab("panels");await t.mark("#panelTable")},
+ "table-excel":async t=>{await t.tab("panels");await t.p.click('#panelTable [data-i="2"][data-k="width"]');await t.p.click('#panelTable [data-i="6"][data-k="height"]',{modifiers:["Shift"]});await t.mark(".fillh")},
  "quick-entry":async t=>{await t.tab("panels");await t.p.fill("#panelTableQuick","PMCC-05, Spare section, PMCC");await t.mark("#panelTableTools .quick")},
  "add-several":async t=>{await t.tab("panels");await t.p.click('#panelTable [data-i="81"][data-k=service]');await t.p.click("#panelTableTools [data-act=several]");await t.p.fill("dialog [name=n]","3");await t.mark("dialog.ask")},
  "paste-excel":async t=>{await t.tab("panels");await t.p.evaluate(()=>{const e=document.querySelector("#panelTable .lastline"),d=new DataTransfer();d.setData("text","Panel ID\tPanel type\tService\nPMCC-05\tPMCC\tSpare section\nIMCC-06\tIMCC\tWater treatment\nIMCC-07\tIMCC\tCompressor house");e.focus();e.dispatchEvent(new ClipboardEvent("paste",{clipboardData:d,bubbles:true,cancelable:true}))});await t.p.waitForTimeout(400);await t.mark("#panelTable tfoot tr")},

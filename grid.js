@@ -59,7 +59,7 @@ function gridContext(){const s=readSettings(),geom=calculatePlacements(s),feed=t
 /* Values. coerce() turns typed or pasted text into {v} or {err}. loose also accepts the start of a listed value. */
 function coerce(f,raw,loose){
  const [k,label,type,opts]=f,t=String(raw??"").trim();
- if(type==="number"||type==="auto"){const n=t.replace(/\s*mm$/i,"").replace(/[\s,]/g,"");if(n==="")return type==="auto"?{v:""}:{skip:true};if(type==="auto"&&/^auto/i.test(n))return {v:""};return Number.isFinite(Number(n))?{v:Number(n)}:{err:label+" needs a number, not \""+t+"\""}}
+ if(type==="number"||type==="auto"){const n=t.replace(/\s*mm$/i,"").replace(/[\s,]/g,"");if(n==="")return type==="auto"?{v:""}:{skip:true};if(type==="auto"&&/^auto/i.test(n))return {v:""};if(Number(n)<0&&!["x","y","bottom","top"].includes(k))return {err:label+" cannot be negative"};return Number.isFinite(Number(n))?{v:Number(n)}:{err:label+" needs a number, not \""+t+"\""}}
  if(type==="select"||type==="combo"){const l=opts().map(o=>Array.isArray(o)?o:[o,o]),low=t.toLowerCase(),hit=l.find(o=>String(o[0]).toLowerCase()===low||String(o[1]).toLowerCase()===low)||loose&&t&&l.find(o=>String(o[1]).toLowerCase().startsWith(low));
   if(hit)return {v:hit[0]};if(type==="combo")return {v:t};return t===""?{skip:true}:{err:label+" has no choice \""+t+"\""}}
  return {v:t};
@@ -93,7 +93,9 @@ const likeRow=(cfg,type)=>{const l=cfg.list();return cfg.kind==="panel"?type?[..
 function addRow(id){const cfg=TABLES[id],r=cfg.fresh(cfg.kind==="tx"?likeRow(cfg):null),i=rowsAdded(cfg,[r],insertRows(cfg,[r]));focusCell(id,i,"id")}
 /* One line of text, such as "PMCC-05, Spare section, PMCC, 6000". Returns {row, text} or {err}. */
 function readQuick(cfg,text){
- const parts=text.split(/[,\t]/).map(t=>t.trim()),fields=cfg.quick.map(k=>fieldOf(cfg,k)),got={};if(parts.length>fields.length)return {err:"Too many values. The order is: "+fields.map(f=>f[1]).join(", ")};
+ const parts=(cfg.quick.includes("height")||cfg.quick.includes("depth")?text.replace(/(\d)\s*[x×*]\s*(?=\d)/gi,"$1,"):text).split(/[,\t]/).map(t=>t.trim()),fields=cfg.quick.map(k=>fieldOf(cfg,k)),got={};if(parts.length>fields.length)return {err:"Too many values. The order is: "+fields.map(f=>f[1]).join(", ")};
+ // The type may also come before the description.
+ const at=cfg.quick.indexOf("type"),svc=cfg.quick.indexOf("service"),known=t=>!!t&&fields[at][3]().some(o=>String(Array.isArray(o)?o[0]:o).toLowerCase()===t.toLowerCase());if(cfg.kind==="panel"&&known(parts[svc])&&!known(parts[at]))[parts[svc],parts[at]]=[parts[at]||"",parts[svc]];
  for(let i=0;i<parts.length;i++){if(parts[i]==="")continue;const r=coerce(fields[i],parts[i],true);if(r.err)return r;if(!r.skip)got[fields[i][0]]=r.v}
  if(got.id&&cfg.list().some(o=>o.id===got.id))return {err:got.id+" is already in the list"};
  const row={...cfg.fresh(likeRow(cfg,got.type)),...got};return {row,text:cfg.quick.slice(1).map(k=>row[k]).filter(v=>v!==""&&v!=null).join(" · ")};
@@ -115,6 +117,8 @@ async function addSeveral(id){
  const cfg=TABLES[id],now=cfg.list().includes(cfg.cur)?cfg.cur:null,v=await askForm("Add several "+cfg.one+"s",'<label>How many<input name="n" type="number" min="1" max="200" step="1" value="5" required></label><label>Same values as<select name="like"><option value="">A new '+cfg.one+'</option>'+cfg.list().map((o,i)=>'<option value="'+i+'"'+(o===now?" selected":"")+'>'+esc(o.id)+'</option>').join("")+'</select></label><label>First ID<input name="id" type="text" placeholder="Next free ID"></label>',"Add");
  if(!v)return;const n=Math.max(1,Math.min(200,Math.floor(Number(v.n)||1))),like=v.like===""?null:cfg.list()[v.like],made=[];if(v.id.trim()&&cfg.list().some(o=>o.id===v.id.trim())){notify(v.id.trim()+" is already in the list.",true);return}
  let last=like;for(let i=0;i<n;i++){const base=last?{...JSON.parse(JSON.stringify(last)),...cfg.copy(last)}:cfg.fresh(cfg.kind==="tx"?likeRow(cfg):null);made.push({...base,id:i===0&&v.id.trim()||nextIdIn([...cfg.list(),...made],i?made[i-1].id:last?.id||base.id.replace(/\d+$/,m=>String(m-1).padStart(m.length,"0")))});if(cfg.kind==="panel")made[i].order=cfg.copy(made[i]).order+i;if(like&&cfg.kind!=="panel")last=made[i]}
+ // A number at the end of the service counts on: Feeder 03 gives Feeder 04.
+ const sv=String(like?.service??"").match(/^(.*?)(\d+)$/);if(sv&&!cfg.list().some(o=>o!==like&&o.service===like.service))made.forEach((r,i)=>r.service=sv[1]+String(+sv[2]+i+1).padStart(sv[2].length,"0"));
  cfg.picked.clear();const i=rowsAdded(cfg,made,insertRows(cfg,made,like&&cfg.kind==="panel"?made.map((_,i)=>i?made[i-1]:like):[]));focusCell(id,i,"id");
 }
 /* Own columns. */
@@ -135,6 +139,7 @@ function pasteRows(id,cells,at,k){
  const cfg=TABLES[id],fields=allFields(cfg),plain=l=>String(l).toLowerCase().replace(/\s*\(mm\)$/,"").trim(),order=rowsOf(id).filter(r=>!r.hidden).sort((a,b)=>a.sectionRowIndex-b.sectionRowIndex).map(r=>cfg.list()[r.dataset.at]);
  let cols=fields.slice(k?fields.findIndex(f=>f[0]===k):0);const heads=cells[0],named=heads.map(h=>fields.find(f=>plain(f[1])===plain(h))||excelFields[cfg.key].filter(f=>plain(f[1])===plain(h)).map(f=>fieldOf(cfg,f[0]))[0]||fields.find(f=>plain(f[0])===plain(h)||plain(f[1]).split(/\s*\/\s*/).includes(plain(h))));let lost=[];
  if(!k&&named.filter(Boolean).length>=Math.min(2,cells[0].length)){cols=named;cells=cells.slice(1);lost=heads.filter((h,j)=>!named[j]&&plain(h)&&plain(h)!=="#"&&!cfg.calc?.some(c=>plain(c[1])===plain(h))&&cells.some(l=>String(l[j]??"").trim()))}
+ if(k&&cells.length>1&&cells[0].length>1&&cells[0].every((h,j)=>cols[j]&&plain(cols[j][1])===plain(h)))cells=cells.slice(1); // a copied heading line
  const start=k?order.indexOf(cfg.list()[at]):order.length,made=[],bad=[];let done=0;
  cells.forEach((line,i)=>{
   const o=order[start+i],vals=[];line.forEach((t,j)=>{const f=cols[j];if(!f){return}const r=coerce(f,t);if(r.err)bad.push(r.err);else if(!r.skip)vals.push([f[0],r.v])});

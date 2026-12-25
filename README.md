@@ -30,6 +30,7 @@ In the web app, upload a panel CSV or exported project JSON, then use **Publish 
 - `ui.js` holds light and dark mode and the in-app messages and questions (`notify`, `ask`).
 - `grid.js` holds the Excel-style tables: their columns, new rows, paste, own columns and the toolbar. Every table with fields to edit uses this look, also new ones. The cable pages have the same look in `cableTools` of `cable-scheduling.html`.
 - `tables.js` holds search, filters, bulk edit and keyboard movement in the layout tables, and the links from an issue to its field. A new check calls `say(message, where)` in `updateStats`, so that it gets a link.
+- `sheet.js` adds the Excel keys to the tables of `grid.js`: moving with the arrow keys, selecting, copy, cut, clear and fill. It reads the columns from `TABLES` in `grid.js`, so a new layout table is listed only there.
 - `cable-scheduling.html` holds the cable pages. The app shows it in a frame and tells it which page to open. Opening it directly leads to the app.
 - Undo and the change history cover the layout of all substations, up to 60 steps, until the app is closed or reloaded. They do not cover cable data.
 
