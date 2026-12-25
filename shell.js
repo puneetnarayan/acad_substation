@@ -91,7 +91,6 @@ function renderOverview(){
  const n=document.querySelector('.side-btn[data-side-tab="issuesPage"] .n');n.textContent=issues.length;n.hidden=!issues.length;
  const count=new Map(),colors=categoryColorMap(readSettings());state.panels.forEach(p=>{const t=PanelColors.typeName(p.type);count.set(t,(count.get(t)||0)+1)});
  $("dashCategories").innerHTML=count.size?'<table><tbody>'+[...count].map(([t,c])=>'<tr><td><span class="sw" style="background:'+colors.get(t)+'"></span>'+esc(t)+'</td><td class="r">'+c+'</td></tr>').join("")+'</tbody></table>':'<div class="rowline"><div>No panels yet. Add them on the Panels page, or import a file.</div></div>';
- $("projLabel").textContent=$("projLabel").title=plantName;
 }
 // Names for screen readers: a table field is called by its column and row.
 function labelFields(){

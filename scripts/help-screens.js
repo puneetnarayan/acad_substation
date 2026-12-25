@@ -15,7 +15,7 @@ const projects=(...marks)=>async t=>{await database(".dbkpi")(t);await t.p.evalu
 const SHOTS={
  "config-colours":async t=>{await t.tab("config");await t.p.evaluate(()=>changeColors("itemColors",m=>m.cutout="#0e8f8f","Colour"));await t.mark("#colorTable tr:nth-child(4) [type=color]",".side-btn.active")},
  "config-db":database(".dbkpi"),"db-save":database("#dbSave","[data-open]"),departments:database("[data-dept]"),
- projects:projects("#nav .side-btn","[data-ecr][data-from]"),"project-ecr":projects("#addDepartment",".project.now [data-add]","[data-pdept]"),
+ projects:async t=>{await projects()(t);await t.tab("dashboard");await t.p.evaluate(()=>showProject(otherProjects()[0][0]));await t.mark("#projectRow","#projectCard")},"project-ecr":projects("#addDepartment",".project.now [data-add]","[data-pdept]"),
  "new-project":async t=>{await projects()(t);await t.p.click("#newProject");await t.p.evaluate(()=>{const d=document.querySelector("dialog");d.querySelector("[name=project]").value="Plant 3";d.querySelector("[name=department]").value="Utilities"});await t.mark("dialog [name=project]","dialog [value=yes]")},
  navigate:t=>t.mark("#nav","#hamburger"),
  dashboard:page("dashboard","#dashNext",".kpi",".side-btn.active"),
